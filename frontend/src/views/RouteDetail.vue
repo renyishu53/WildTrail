@@ -1,12 +1,15 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ChatDotRound } from '@element-plus/icons-vue'
-import { getRouteDetail, likeRoute, commentRoute } from '../api/modules/routes'
-import { getFavorites, addFavorite, removeFavorite } from '../api/modules/users'
+import { ArrowLeft, ChatDotRound, View, UserFilled } from '@element-plus/icons-vue'
+import FavoriteIcon from '../components/FavoriteIcon.vue'
+import LikeIcon from '../components/LikeIcon.vue'
+import PrivateMessageDialog from '../components/PrivateMessageDialog.vue'
+import { commentRoute, getRouteDetail, likeRoute, likeRouteComment, replyRouteComment } from '../api/modules/routes'
+import { addFavorite, getFavorites, removeFavorite } from '../api/modules/users'
 import { useAuthStore } from '../stores/auth'
-import { normalizeImages, getDifficultyLabel, getDifficultyType, getRouteCategoryLabel } from '../utils'
+import { getDifficultyLabel, getDifficultyType, getRouteCategoryLabel, normalizeImages } from '../utils'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,10 +18,14 @@ const detail = ref<Record<string, any> | null>(null)
 const loading = ref(true)
 const comments = ref<Array<Record<string, any>>>([])
 const commentText = ref('')
+const replyText = ref<Record<number, string>>({})
+const replyingTo = ref<number | null>(null)
 const isLiked = ref(false)
 const isFavorited = ref(false)
 const favoritedId = ref<number | null>(null)
 const submittingComment = ref(false)
+const messageDialogVisible = ref(false)
+const messageTarget = ref<Record<string, any> | null>(null)
 
 const routeId = computed(() => {
   const id = route.params.id
@@ -32,9 +39,21 @@ const detailImages = computed(() => {
 
 function requireLogin(): boolean {
   if (authStore.isLoggedIn) return true
-  ElMessage.warning('璇峰厛鐧诲綍')
+  ElMessage.warning('请先登录')
   router.push({ path: '/login', query: { redirect: route.fullPath } })
   return false
+}
+
+function openPrivateMessage(user: Record<string, any>) {
+  if (!requireLogin()) return
+  const userId = Number(user.user_id || user.author_id || user.publisher_id || 0)
+  if (!userId || userId === authStore.user?.id) return
+  messageTarget.value = {
+    user_id: userId,
+    username: user.username || user.author_name || user.publisher_name,
+    avatar: user.avatar,
+  }
+  messageDialogVisible.value = true
 }
 
 async function fetchDetail() {
@@ -47,7 +66,7 @@ async function fetchDetail() {
     isLiked.value = !!data.is_liked
     isFavorited.value = !!data.is_favorited
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || e.message || '鍔犺浇璺嚎璇︽儏澶辫触')
+    ElMessage.error(e.response?.data?.msg || e.message || '加载路线详情失败')
   } finally {
     loading.value = false
   }
@@ -71,13 +90,13 @@ async function handleLike() {
   if (!detail.value || !requireLogin()) return
   try {
     const res = await likeRoute(detail.value.id)
-    const likeData = (res.data?.data || {}) as Record<string, any>
-    detail.value.likes = likeData.likes ?? detail.value.likes
+    const likeData = res.data?.data
+    detail.value.likes = likeData?.likes ?? detail.value.likes
     detail.value.likes_count = detail.value.likes
-    isLiked.value = true
-    ElMessage.success(res.data?.msg || '鐐硅禐鎴愬姛')
+    isLiked.value = !!likeData?.is_liked
+    ElMessage.success(res.data?.msg || '点赞成功')
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || e.message || '鐐硅禐澶辫触')
+    ElMessage.error(e.response?.data?.msg || e.message || '点赞失败')
   }
 }
 
@@ -89,48 +108,80 @@ async function handleFavorite() {
       isFavorited.value = false
       favoritedId.value = null
       detail.value.favorites_count = Math.max(0, Number(detail.value.favorites_count || 0) - 1)
-      ElMessage.success('宸插彇娑堟敹钘?')
+      ElMessage.success('已取消收藏')
       return
     }
 
     const res = await addFavorite('route', detail.value.id)
-    const favoriteData = (res.data?.data || {}) as Record<string, any>
-    favoritedId.value = Number(favoriteData.id || 0)
+    favoritedId.value = Number((res.data?.data as Record<string, any> | null)?.id || 0)
     isFavorited.value = true
     detail.value.favorites_count = Number(detail.value.favorites_count || 0) + 1
-    ElMessage.success('宸叉敹钘?')
+    ElMessage.success('已收藏')
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || e.message || '鏀惰棌澶辫触')
+    ElMessage.error(e.response?.data?.msg || e.message || '收藏失败')
   }
-}
-
-function handleShare() {
-  const url = window.location.href
-  navigator.clipboard.writeText(url).then(() => {
-    ElMessage.success('閾炬帴宸插鍒?')
-  }).catch(() => {
-    ElMessage.info(`鍒嗕韩閾炬帴锛?{url}`)
-  })
 }
 
 async function handleComment() {
   if (!detail.value || !requireLogin()) return
   const text = commentText.value.trim()
   if (!text) {
-    ElMessage.warning('璇疯緭鍏ヨ瘎璁哄唴瀹?')
+    ElMessage.warning('请输入评论内容')
     return
   }
   submittingComment.value = true
   try {
     await commentRoute(detail.value.id, text)
-    ElMessage.success('璇勮鎴愬姛')
+    ElMessage.success('评论成功')
     commentText.value = ''
-    const res = await getRouteDetail(routeId.value)
-    comments.value = (res.data.data as Record<string, any>).comments || []
+    await refreshComments()
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || e.message || '璇勮澶辫触')
+    ElMessage.error(e.response?.data?.msg || e.message || '评论失败')
   } finally {
     submittingComment.value = false
+  }
+}
+
+async function refreshComments() {
+  const res = await getRouteDetail(routeId.value)
+  comments.value = (res.data.data as Record<string, any>).comments || []
+}
+
+function toggleReply(commentId: number) {
+  if (!requireLogin()) return
+  replyingTo.value = replyingTo.value === commentId ? null : commentId
+  if (!replyText.value[commentId]) replyText.value[commentId] = ''
+}
+
+async function handleReply(commentId: number) {
+  if (!detail.value || !requireLogin()) return
+  const text = (replyText.value[commentId] || '').trim()
+  if (!text) {
+    ElMessage.warning('请输入回复内容')
+    return
+  }
+  try {
+    await replyRouteComment(detail.value.id, commentId, text)
+    replyText.value[commentId] = ''
+    replyingTo.value = null
+    await refreshComments()
+    ElMessage.success('回复成功')
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || e.message || '回复失败')
+  }
+}
+
+async function handleCommentLike(item: Record<string, any>) {
+  if (!requireLogin()) return
+  try {
+    const res = await likeRouteComment(item.id)
+    const likeData = res.data?.data
+    item.likes = likeData?.likes ?? item.likes
+    item.likes_count = item.likes
+    item.is_liked = !!likeData?.is_liked
+    ElMessage.success(res.data?.msg || (item.is_liked ? '点赞成功' : '已取消点赞'))
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || e.message || '点赞失败')
   }
 }
 
@@ -143,8 +194,15 @@ onMounted(async () => {
 <template>
   <div class="route-detail-page" v-loading="loading">
     <template v-if="detail">
+      <div class="detail-toolbar">
+        <el-button plain @click="router.push('/routes')">
+          <el-icon><ArrowLeft /></el-icon>
+          返回路线列表
+        </el-button>
+      </div>
+
       <div class="cover-wrap">
-        <el-carousel height="420px" indicator-position="outside" class="detail-carousel">
+        <el-carousel height="460px" indicator-position="outside" class="detail-carousel">
           <el-carousel-item v-for="img in detailImages" :key="img">
             <div class="detail-image-frame">
               <el-image :src="img" fit="contain" :preview-src-list="detailImages" class="detail-cover" />
@@ -157,13 +215,14 @@ onMounted(async () => {
         <div class="title-row">
           <h1>{{ detail.title || detail.name }}</h1>
           <div class="action-buttons">
-            <el-button :type="isLiked ? 'primary' : 'default'" @click="handleLike" round>
-              馃憤 {{ detail.likes_count || detail.likes || 0 }}
+            <el-button :class="{ active: isLiked }" class="reaction-button like-button" round @click="handleLike">
+              <LikeIcon />
+              {{ detail.likes_count || detail.likes || 0 }}
             </el-button>
-            <el-button :type="isFavorited ? 'warning' : 'default'" @click="handleFavorite" round>
-              {{ isFavorited ? '宸叉敹钘? : '鏀惰棌' }} {{ detail.favorites_count || 0 }}
+            <el-button :class="{ active: isFavorited }" class="reaction-button favorite-button" round @click="handleFavorite">
+              <FavoriteIcon />
+              {{ isFavorited ? '已收藏' : '收藏' }} {{ detail.favorites_count || 0 }}
             </el-button>
-            <el-button @click="handleShare" round>鍒嗕韩</el-button>
           </div>
         </div>
 
@@ -173,55 +232,108 @@ onMounted(async () => {
             {{ getDifficultyLabel(detail.difficulty) }}
           </el-tag>
           <el-tag v-if="detail.region" type="info" effect="plain">{{ detail.region }}</el-tag>
+          <el-tag v-if="detail.season" type="success" effect="plain">{{ detail.season }}</el-tag>
         </div>
 
         <div class="info-row">
-          <span v-if="detail.distance">璺濈锛歿{ detail.distance }} km</span>
-          <span v-if="detail.elevation">鐖崌锛歿{ detail.elevation }} m</span>
-          <span v-if="detail.season">鎺ㄨ崘瀛ｈ妭锛歿{ detail.season }}</span>
-          <span>娴忚锛歿{ detail.views || 0 }}</span>
+          <span v-if="detail.distance">距离：{{ detail.distance }} km</span>
+          <span v-if="detail.elevation">爬升：{{ detail.elevation }} m</span>
+          <span class="info-metric like-metric"><LikeIcon />{{ detail.likes_count || detail.likes || 0 }}</span>
+          <span class="info-metric favorite-metric"><FavoriteIcon />{{ detail.favorites_count || 0 }}</span>
+          <span class="info-metric"><el-icon><View /></el-icon>{{ detail.views || 0 }}</span>
+        </div>
+
+        <div v-if="detail.publisher_name" class="publisher-row">
+          <el-avatar
+            class="clickable-avatar"
+            :size="36"
+            :src="detail.publisher_avatar || ''"
+            @click.stop="openPrivateMessage({ user_id: detail.publisher_id, username: detail.publisher_name, avatar: detail.publisher_avatar })"
+          >
+            <el-icon><UserFilled /></el-icon>
+          </el-avatar>
+          <span class="publisher-label">发布者</span>
+          <span class="publisher-name">{{ detail.publisher_name }}</span>
         </div>
       </div>
 
       <el-card class="section-card" shadow="never">
-        <template #header><h3>璺嚎浠嬬粛</h3></template>
-        <div class="rich-text" v-html="detail.description || '鏆傛棤浠嬬粛'"></div>
+        <template #header><h3>路线介绍</h3></template>
+        <div class="rich-text" v-html="detail.description || '暂无介绍'"></div>
       </el-card>
 
       <el-card v-if="detail.supplies" class="section-card" shadow="never">
-        <template #header><h3>瑁呭寤鸿</h3></template>
+        <template #header><h3>装备建议</h3></template>
         <div class="rich-text" v-html="detail.supplies"></div>
       </el-card>
 
       <el-card v-if="detail.risk_tips" class="section-card risk-card" shadow="never">
-        <template #header><h3>椋庨櫓鎻愮ず</h3></template>
+        <template #header><h3>风险提示</h3></template>
         <div class="rich-text" v-html="detail.risk_tips"></div>
       </el-card>
 
       <el-card class="section-card" shadow="never">
         <template #header>
-          <h3><el-icon><ChatDotRound /></el-icon> 璇勮 ({{ comments.length }})</h3>
+          <h3><el-icon><ChatDotRound /></el-icon> 评论 ({{ comments.length }})</h3>
         </template>
 
         <div class="comment-input">
-          <el-input v-model="commentText" type="textarea" :rows="3" placeholder="鍐欎笅浣犵殑璇勮..." maxlength="500" show-word-limit />
-          <el-button type="primary" :loading="submittingComment" class="comment-submit" @click="handleComment">鍙戣〃璇勮</el-button>
+          <el-input v-model="commentText" type="textarea" :rows="3" placeholder="写下你的评论..." maxlength="500" show-word-limit />
+          <el-button type="primary" :loading="submittingComment" class="comment-submit" @click="handleComment">发表评论</el-button>
         </div>
 
         <div class="comment-list">
           <div v-for="c in comments" :key="c.id" class="comment-item">
-            <div class="comment-user">
-              <span class="comment-author">{{ c.username || c.user?.username || '鍖垮悕鐢ㄦ埛' }}</span>
-              <span class="comment-time">{{ c.created_at || c.create_time }}</span>
+            <div class="comment-head">
+              <el-avatar class="clickable-avatar" :size="38" :src="c.avatar || ''" @click.stop="openPrivateMessage(c)">
+                {{ (c.username || '用').slice(0, 1) }}
+              </el-avatar>
+              <div class="comment-user">
+                <span class="comment-author">{{ c.username || c.user?.username || '匿名用户' }}</span>
+                <span class="comment-time">{{ c.created_at || c.create_time }}</span>
+              </div>
             </div>
             <p class="comment-content">{{ c.content }}</p>
+            <div class="comment-actions">
+              <el-button link :class="{ active: c.is_liked }" class="comment-reaction like-button" @click="handleCommentLike(c)">
+                <LikeIcon />
+                {{ c.likes_count || c.likes || 0 }}
+              </el-button>
+              <el-button link type="primary" @click="toggleReply(c.id)">回复</el-button>
+            </div>
+            <div v-if="c.replies?.length" class="reply-list">
+              <div v-for="r in c.replies" :key="r.id" class="reply-item">
+                <div class="reply-head">
+                  <el-avatar class="clickable-avatar" :size="30" :src="r.avatar || ''" @click.stop="openPrivateMessage(r)">
+                    {{ (r.username || '用').slice(0, 1) }}
+                  </el-avatar>
+                  <div class="reply-meta">
+                    <span class="comment-author">{{ r.username || '匿名用户' }}</span>
+                    <span class="comment-time">{{ r.created_at }}</span>
+                  </div>
+                </div>
+                <p class="comment-content">{{ r.content }}</p>
+                <el-button link :class="{ active: r.is_liked }" class="comment-reaction like-button" @click="handleCommentLike(r)">
+                  <LikeIcon />
+                  {{ r.likes_count || r.likes || 0 }}
+                </el-button>
+              </div>
+            </div>
+            <div v-if="replyingTo === c.id" class="reply-input">
+              <el-input v-model="replyText[c.id]" type="textarea" :rows="2" placeholder="写下你的回复..." maxlength="300" show-word-limit />
+              <div class="reply-input-actions">
+                <el-button size="small" @click="replyingTo = null">取消</el-button>
+                <el-button size="small" type="primary" @click="handleReply(c.id)">回复</el-button>
+              </div>
+            </div>
           </div>
-          <el-empty v-if="comments.length === 0" description="鏆傛棤璇勮" />
+          <el-empty v-if="comments.length === 0" description="暂无评论" />
         </div>
       </el-card>
     </template>
 
-    <el-empty v-if="!loading && !detail" description="璺嚎涓嶅瓨鍦? />
+    <el-empty v-if="!loading && !detail" description="路线不存在" />
+    <PrivateMessageDialog v-model="messageDialogVisible" :target-user="messageTarget" />
   </div>
 </template>
 
@@ -230,11 +342,15 @@ onMounted(async () => {
   padding-bottom: 40px;
 }
 
+.detail-toolbar {
+  margin-bottom: 16px;
+}
+
 .cover-wrap {
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 24px;
-  background: #fff;
+  background: #f6f7fb;
 }
 
 .detail-carousel {
@@ -243,7 +359,7 @@ onMounted(async () => {
 
 .detail-image-frame {
   width: 100%;
-  height: 420px;
+  height: 460px;
   background: #f6f7fb;
   display: flex;
   align-items: center;
@@ -253,6 +369,10 @@ onMounted(async () => {
 .detail-cover {
   width: 100%;
   height: 100%;
+}
+
+.detail-cover :deep(img) {
+  object-fit: contain;
 }
 
 .detail-header {
@@ -290,6 +410,86 @@ onMounted(async () => {
 .info-row {
   color: #666;
   font-size: 14px;
+}
+
+.info-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.info-metric .el-icon {
+  color: #1a7a44;
+}
+
+.publisher-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.publisher-label {
+  font-size: 13px;
+  color: #999;
+}
+
+.publisher-name {
+  font-size: 14px;
+  color: #333;
+  font-weight: 500;
+}
+
+.clickable-avatar {
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.clickable-avatar:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.22);
+}
+
+.reaction-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #777;
+  border-color: #dcdfe6;
+  background: #fff;
+}
+
+.reaction-button :deep(span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.reaction-button:hover,
+.reaction-button:focus {
+  color: #777;
+  border-color: #c8cdd4;
+  background: #fff;
+}
+
+.like-button.active {
+  color: #409eff;
+  border-color: #409eff;
+  background: #ecf5ff;
+}
+
+.favorite-button.active {
+  color: #f5a623;
+  border-color: #f5a623;
+  background: #fff8e8;
+}
+
+.like-metric,
+.favorite-metric {
+  color: #777;
 }
 
 .section-card {
@@ -334,11 +534,24 @@ onMounted(async () => {
   border-bottom: 1px dashed #f0f0f0;
 }
 
+.comment-head,
+.reply-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
 .comment-user {
   display: flex;
+  flex: 1;
   justify-content: space-between;
-  margin-bottom: 6px;
   font-size: 13px;
+}
+
+.clickable-avatar {
+  cursor: pointer;
+  flex: 0 0 auto;
 }
 
 .comment-author {
@@ -354,5 +567,63 @@ onMounted(async () => {
   margin: 0;
   color: #555;
   line-height: 1.6;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.comment-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #777;
+}
+
+.comment-reaction :deep(span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.comment-reaction.active {
+  color: #409eff;
+}
+
+.reply-list {
+  margin-top: 10px;
+  padding-left: 14px;
+  border-left: 2px solid #e8e8e8;
+}
+
+.reply-item {
+  padding: 8px 0;
+}
+
+.reply-meta {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.reply-input {
+  margin-top: 10px;
+}
+
+.reply-input-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (max-width: 768px) {
+  .detail-image-frame {
+    height: 320px;
+  }
 }
 </style>

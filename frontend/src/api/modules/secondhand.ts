@@ -16,3 +16,11 @@ export function createSecondhand(data: Record<string, unknown>) {
 export function getMySecondhand(params: Record<string, unknown>) {
   return api.get<ApiResponse<PaginatedData<SecondhandItem>>>('/secondhand/my', { params })
 }
+
+export function updateSecondhand(id: number | string, data: Record<string, unknown>) {
+  return api.put<ApiResponse<SecondhandItem>>(`/secondhand/${id}`, data)
+}
+
+export function toggleSecondhandStatus(id: number | string, status: string) {
+  return api.put<ApiResponse<null>>(`/secondhand/${id}/status`, null, { params: { status } })
+}

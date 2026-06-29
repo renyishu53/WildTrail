@@ -3,10 +3,11 @@ import { reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
+import AppPagination from '../components/AppPagination.vue'
 import { getSecondhandList, createSecondhand } from '../api/modules/secondhand'
 import { uploadImage } from '../api/modules/uploads'
 import { useAuthStore } from '../stores/auth'
-import { firstImage as getFirstImage, getProductCategoryLabel, getProductConditionLabel, uniqueByFields, uniqueById } from '../utils'
+import { firstImage as getFirstImage, getProductCategoryLabel, getProductConditionLabel, uniqueById } from '../utils'
 
 const router = useRouter()
 const route = useRoute()
@@ -14,8 +15,6 @@ const authStore = useAuthStore()
 const loading = ref(false)
 const list = ref<Array<Record<string, any>>>([])
 const total = ref(0)
-const page = ref(1)
-const pageSize = ref(12)
 const dialogVisible = ref(false)
 const submitting = ref(false)
 const imageUrls = ref<string[]>([])
@@ -24,6 +23,14 @@ const uploadingImage = ref(false)
 function queryString(value: unknown): string {
   return Array.isArray(value) ? String(value[0] || '') : String(value || '')
 }
+
+function queryNumber(value: unknown, fallback: number): number {
+  const num = Number(queryString(value))
+  return Number.isFinite(num) && num > 0 ? num : fallback
+}
+
+const page = ref(queryNumber(route.query.page, 1))
+const pageSize = ref(queryNumber(route.query.page_size, 12))
 
 const searchForm = reactive({
   keyword: queryString(route.query.keyword),
@@ -66,10 +73,7 @@ async function fetchData() {
       category: searchForm.category || undefined,
       condition: searchForm.condition || undefined,
     })
-    list.value = uniqueByFields(
-      uniqueById(res.data?.data?.list || []),
-      ['name', 'category', 'price', 'condition'],
-    ) as Array<Record<string, any>>
+    list.value = uniqueById(res.data?.data?.list || []) as Array<Record<string, any>>
     total.value = res.data?.data?.total || 0
   } catch (e: any) {
     list.value = []
@@ -80,12 +84,13 @@ async function fetchData() {
 }
 
 watch(
-  () => [route.query.keyword, route.query.category, route.query.condition],
-  ([keyword, category, condition]) => {
+  () => [route.query.keyword, route.query.category, route.query.condition, route.query.page, route.query.page_size],
+  ([keyword, category, condition, nextPage, nextPageSize]) => {
     searchForm.keyword = queryString(keyword)
     searchForm.category = queryString(category)
     searchForm.condition = queryString(condition)
-    page.value = 1
+    page.value = queryNumber(nextPage, 1)
+    pageSize.value = queryNumber(nextPageSize, 12)
     fetchData()
   },
   { immediate: true },
@@ -110,6 +115,8 @@ function handleSearch() {
       keyword: searchForm.keyword || undefined,
       category: searchForm.category || undefined,
       condition: searchForm.condition || undefined,
+      page: 1,
+      page_size: pageSize.value,
     },
   })
 }
@@ -117,12 +124,15 @@ function handleSearch() {
 function handleReset() {
   Object.assign(searchForm, { keyword: '', category: '', condition: '' })
   page.value = 1
-  router.replace({ query: {} })
+  router.replace({ query: { page_size: pageSize.value } })
 }
 
 function handlePageChange(val: number) {
-  page.value = val
-  fetchData()
+  router.replace({ query: { ...route.query, page: val, page_size: pageSize.value } })
+}
+
+function handleSizeChange(val: number) {
+  router.replace({ query: { ...route.query, page: 1, page_size: val } })
 }
 
 function openPostDialog() {
@@ -168,7 +178,7 @@ async function handlePost() {
   }
   submitting.value = true
   try {
-    await createSecondhand({
+    const res = await createSecondhand({
       name: postForm.name,
       category: postForm.category,
       condition: postForm.condition,
@@ -176,7 +186,7 @@ async function handlePost() {
       description: postForm.description,
       images: postForm.images ? postForm.images.split(',').map((item) => item.trim()).filter(Boolean) : [],
     })
-    ElMessage.success('发布成功，等待审核')
+    ElMessage.success(res.data?.msg || '发布成功')
     dialogVisible.value = false
     fetchData()
   } catch (e: any) {
@@ -236,8 +246,11 @@ function goToDetail(id: number | string) {
     <div v-loading="loading" class="results-area">
       <el-row :gutter="20">
         <el-col v-for="item in list" :key="item.id" :xs="24" :sm="12" :md="8" :lg="8">
-          <el-card class="item-card" shadow="hover" :body-style="{ padding: '0' }" @click="goToDetail(item.id)">
-            <el-image :src="itemImage(item)" fit="cover" class="card-cover" />
+          <el-card class="item-card" :class="{ sold: item.status === 'sold' }" shadow="hover" :body-style="{ padding: '0' }" @click="goToDetail(item.id)">
+            <div class="card-cover-wrap">
+              <el-image :src="itemImage(item)" fit="cover" class="card-cover" />
+              <div v-if="item.status === 'sold'" class="sold-overlay">已卖出</div>
+            </div>
             <div class="card-body">
               <h4>{{ item.name }}</h4>
               <p class="price">￥{{ item.price }}</p>
@@ -246,6 +259,7 @@ function goToDetail(id: number | string) {
                 <el-tag v-if="item.condition" size="small" :type="getConditionType(item.condition)" effect="plain">
                   {{ getProductConditionLabel(item.condition) }}
                 </el-tag>
+                <el-tag v-if="item.status === 'sold'" size="small" type="danger" effect="dark">已卖出</el-tag>
               </div>
             </div>
           </el-card>
@@ -254,15 +268,15 @@ function goToDetail(id: number | string) {
 
       <el-empty v-if="!loading && list.length === 0" description="暂无二手装备" />
 
-      <div v-if="total > pageSize" class="pagination-wrap">
-        <el-pagination
-          v-model:current-page="page"
-          :page-size="pageSize"
-          :total="total"
-          layout="prev, pager, next, total"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <AppPagination
+        v-if="total > 0"
+        :current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :page-sizes="[6, 12, 24, 48]"
+        @update:current-page="handlePageChange"
+        @update:page-size="handleSizeChange"
+      />
     </div>
 
     <el-dialog v-model="dialogVisible" title="发布二手装备" width="500px" destroy-on-close>
@@ -346,14 +360,42 @@ function goToDetail(id: number | string) {
   transition: transform 0.2s;
 }
 
+.item-card.sold {
+  opacity: 0.7;
+}
+
+.item-card.sold:hover {
+  opacity: 0.85;
+}
+
 .item-card:hover {
   transform: translateY(-4px);
+}
+
+.card-cover-wrap {
+  position: relative;
 }
 
 .card-cover {
   width: 100%;
   height: 220px;
   object-fit: cover;
+}
+
+.sold-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 4px;
 }
 
 .card-body {
@@ -383,9 +425,4 @@ function goToDetail(id: number | string) {
   flex-wrap: wrap;
 }
 
-.pagination-wrap {
-  display: flex;
-  justify-content: center;
-  margin-top: 30px;
-}
 </style>

@@ -2,7 +2,9 @@
 import { reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Calendar, Plus, Search } from '@element-plus/icons-vue'
+import { Calendar, Plus, Search, Collection, View } from '@element-plus/icons-vue'
+import AppPagination from '../components/AppPagination.vue'
+import LikeIcon from '../components/LikeIcon.vue'
 import { getBuddies, createBuddy } from '../api/modules/buddy'
 import { useAuthStore } from '../stores/auth'
 import { getFitnessLevelLabel, getBuddyStatusLabel, uniqueById } from '../utils'
@@ -13,14 +15,20 @@ const authStore = useAuthStore()
 const loading = ref(false)
 const list = ref<Array<Record<string, any>>>([])
 const total = ref(0)
-const page = ref(1)
-const pageSize = ref(12)
 const dialogVisible = ref(false)
 const submitting = ref(false)
 
 function queryString(value: unknown): string {
   return Array.isArray(value) ? String(value[0] || '') : String(value || '')
 }
+
+function queryNumber(value: unknown, fallback: number): number {
+  const num = Number(queryString(value))
+  return Number.isFinite(num) && num > 0 ? num : fallback
+}
+
+const page = ref(queryNumber(route.query.page, 1))
+const pageSize = ref(queryNumber(route.query.page_size, 12))
 
 const searchForm = reactive({
   keyword: queryString(route.query.keyword),
@@ -63,11 +71,12 @@ async function fetchData() {
 }
 
 watch(
-  () => [route.query.keyword, route.query.fitness_level],
-  ([keyword, fitness]) => {
+  () => [route.query.keyword, route.query.fitness_level, route.query.page, route.query.page_size],
+  ([keyword, fitness, nextPage, nextPageSize]) => {
     searchForm.keyword = queryString(keyword)
     searchForm.fitness_level = queryString(fitness)
-    page.value = 1
+    page.value = queryNumber(nextPage, 1)
+    pageSize.value = queryNumber(nextPageSize, 12)
     fetchData()
   },
   { immediate: true },
@@ -91,6 +100,8 @@ function handleSearch() {
     query: {
       keyword: searchForm.keyword || undefined,
       fitness_level: searchForm.fitness_level || undefined,
+      page: 1,
+      page_size: pageSize.value,
     },
   })
 }
@@ -98,12 +109,15 @@ function handleSearch() {
 function handleReset() {
   Object.assign(searchForm, { keyword: '', fitness_level: '' })
   page.value = 1
-  router.replace({ query: {} })
+  router.replace({ query: { page_size: pageSize.value } })
 }
 
 function handlePageChange(val: number) {
-  page.value = val
-  fetchData()
+  router.replace({ query: { ...route.query, page: val, page_size: pageSize.value } })
+}
+
+function handleSizeChange(val: number) {
+  router.replace({ query: { ...route.query, page: 1, page_size: val } })
 }
 
 function openPostDialog() {
@@ -130,11 +144,11 @@ async function handlePost() {
   }
   submitting.value = true
   try {
-    await createBuddy({
+    const res = await createBuddy({
       ...postForm,
       route_id: postForm.route_id ? Number(postForm.route_id) : null,
     })
-    ElMessage.success('发布成功')
+    ElMessage.success(res.data?.msg || '发布成功')
     dialogVisible.value = false
     fetchData()
   } catch (e: any) {
@@ -181,36 +195,52 @@ function goToDetail(id: number | string) {
       <el-row :gutter="20">
         <el-col v-for="item in list" :key="item.id" :xs="24" :sm="12" :md="8" :lg="8">
           <el-card class="buddy-card" shadow="hover" @click="goToDetail(item.id)">
-            <div class="date-badge">
-              <el-icon><Calendar /></el-icon>
-              <span>{{ item.departure_date || item.date || '待定' }}</span>
-            </div>
-            <h4>{{ item.route_name || item.custom_route || '自由路线' }}</h4>
-            <div class="buddy-tags">
-              <el-tag v-if="item.fitness_level" size="small" effect="plain">
-                {{ getFitnessLevelLabel(item.fitness_level) }}
-              </el-tag>
-              <span class="recruit-info">招募 {{ item.recruited_count || 0 }}/{{ item.recruit_count || item.max_count || 3 }} 人</span>
-            </div>
-            <el-tag :type="item.status === 'recruiting' ? 'success' : 'info'" size="small" class="status-tag">
-              {{ getBuddyStatusLabel(item.status) }}
+          <div class="date-badge">
+            <el-icon><Calendar /></el-icon>
+            <span>{{ item.departure_date || item.date || '待定' }}</span>
+          </div>
+          <h4>{{ item.route_name || item.custom_route || '自由路线' }}</h4>
+          <div class="buddy-tags">
+            <el-tag v-if="item.fitness_level" size="small" effect="plain">
+              {{ getFitnessLevelLabel(item.fitness_level) }}
             </el-tag>
-            <p v-if="item.description" class="card-desc">{{ item.description }}</p>
-          </el-card>
+            <span class="recruit-info">已通过 {{ item.recruited_count || 0 }} 人</span>
+            <span class="recruit-info">剩余 {{ item.recruit_count || 0 }} 人</span>
+            <span class="recruit-info">申请 {{ item.applicant_count || 0 }} 人</span>
+          </div>
+          <el-tag :type="item.status === 'recruiting' ? 'success' : 'info'" size="small" class="status-tag">
+            {{ getBuddyStatusLabel(item.status) }}
+          </el-tag>
+          <p v-if="item.description" class="card-desc">{{ item.description }}</p>
+          <div class="buddy-stats">
+            <span class="stat-item">
+              <LikeIcon class="metric-like-icon" />
+              {{ item.likes ?? 0 }}
+            </span>
+            <span class="stat-item">
+              <el-icon><Collection /></el-icon>
+              {{ item.favorites_count ?? 0 }}
+            </span>
+            <span class="stat-item">
+              <el-icon><View /></el-icon>
+              {{ item.views ?? 0 }}
+            </span>
+          </div>
+        </el-card>
         </el-col>
       </el-row>
 
       <el-empty v-if="!loading && list.length === 0" description="暂无搭子招募" />
 
-      <div v-if="total > pageSize" class="pagination-wrap">
-        <el-pagination
-          v-model:current-page="page"
-          :page-size="pageSize"
-          :total="total"
-          layout="prev, pager, next, total"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <AppPagination
+        v-if="total > 0"
+        :current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :page-sizes="[6, 12, 24, 48]"
+        @update:current-page="handlePageChange"
+        @update:page-size="handleSizeChange"
+      />
     </div>
 
     <el-dialog v-model="dialogVisible" title="发布搭子招募" width="520px" destroy-on-close>
@@ -328,9 +358,24 @@ function goToDetail(id: number | string) {
   white-space: nowrap;
 }
 
-.pagination-wrap {
+.buddy-stats {
   display: flex;
-  justify-content: center;
-  margin-top: 30px;
+  gap: 16px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #f0f0f0;
 }
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #999;
+}
+
+.stat-item .el-icon {
+  font-size: 14px;
+}
+
 </style>

@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
-import { useRouter } from 'vue-router'
-import { createQA } from '../api/modules/qa'
+import { computed, onMounted, ref, reactive } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { createQA, getQADetail, updateQA } from '../api/modules/qa'
 import { useAuthStore } from '../stores/auth'
 import { ElMessage, type FormInstance } from 'element-plus'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 
 const submitting = ref(false)
+const loading = ref(false)
 const formRef = ref<FormInstance>()
+
+const editId = computed(() => {
+  const id = route.params.id
+  return Array.isArray(id) ? id[0] : id
+})
+const isEdit = computed(() => route.name === 'QAEdit' && !!editId.value)
 
 const form = reactive({
   type: 'question',
@@ -57,37 +65,62 @@ async function handleSubmit() {
 
   submitting.value = true
   try {
-    const res = await createQA({
+    const payload = {
       type: form.type,
       category: form.category,
       title: form.title,
       content: form.content,
-    })
-    ElMessage.success('发布成功，等待审核')
-    const id = res.data?.data?.id || res.data?.id
+    }
+    const res = isEdit.value ? await updateQA(editId.value, payload) : await createQA(payload)
+    ElMessage.success(isEdit.value ? '内容已更新' : (res.data?.msg || '发布成功'))
+    const id = isEdit.value ? editId.value : res.data?.data?.id
     if (id) {
       router.push(`/qa/${id}`)
     } else {
       router.push('/qa')
     }
-  } catch (e) {
-    ElMessage.error(e.response?.data?.msg || e.message || '发布失败，请重试')
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || e.message || '保存失败，请重试')
   } finally {
     submitting.value = false
   }
 }
 
+async function loadEditData() {
+  if (!isEdit.value) return
+  loading.value = true
+  try {
+    const res = await getQADetail(editId.value)
+    const data = res.data?.data
+    if (data?.user_id && data.user_id !== authStore.user?.id) {
+      ElMessage.error('无权编辑该内容')
+      router.replace('/qa')
+      return
+    }
+    form.type = data?.type || 'question'
+    form.category = data?.category || ''
+    form.title = data?.title || ''
+    form.content = data?.content || ''
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || e.message || '内容不存在或已被删除')
+    router.replace('/qa')
+  } finally {
+    loading.value = false
+  }
+}
 function goBack() {
   router.back()
 }
+
+onMounted(loadEditData)
 </script>
 
 <template>
   <div class="qa-post-page">
-    <el-card class="post-card" shadow="never">
+    <el-card v-loading="loading" class="post-card" shadow="never">
       <template #header>
         <div class="card-header">
-          <h2>发布内容</h2>
+          <h2>{{ isEdit ? '编辑内容' : '发布内容' }}</h2>
           <el-button @click="goBack">返回</el-button>
         </div>
       </template>
@@ -140,7 +173,7 @@ function goBack() {
 
         <el-form-item>
           <el-button type="primary" size="large" :loading="submitting" @click="handleSubmit">
-            发布
+            {{ isEdit ? '保存修改' : '发布' }}
           </el-button>
           <el-button size="large" @click="goBack">取消</el-button>
         </el-form-item>

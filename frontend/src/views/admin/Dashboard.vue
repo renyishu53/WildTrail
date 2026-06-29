@@ -5,6 +5,7 @@ import { getDashboard, esSync, esRebuild } from '../../api/modules/admin'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import { Refresh, RefreshRight, ShoppingBag, User, List, DocumentChecked, ArrowRight } from '@element-plus/icons-vue'
+import type { DashboardData } from '../../types'
 
 const router = useRouter()
 
@@ -40,7 +41,7 @@ async function fetchDashboard() {
   loading.value = true
   try {
     const res = await getDashboard()
-    const data = res.data?.data || res.data as Record<string, number>
+    const data = (res.data?.data || {}) as DashboardData
     stats.value = {
       users: data.users || 0,
       routes: data.routes_published || 0,
@@ -57,7 +58,7 @@ async function fetchDashboard() {
     }
     await nextTick()
     initCharts()
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || '加载数据失败')
   } finally {
     loading.value = false
@@ -69,7 +70,7 @@ async function handleEsSync() {
   try {
     await esSync()
     ElMessage.success('ES 同步完成')
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || 'ES 同步失败')
   } finally {
     syncing.value = false
@@ -81,7 +82,7 @@ async function handleEsRebuild() {
   try {
     await esRebuild()
     ElMessage.success('ES 重建完成')
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || 'ES 重建失败')
   } finally {
     rebuilding.value = false
@@ -228,7 +229,7 @@ const statCards = [
   { key: 'products', label: '装备数', color: '#e67e22', bg: 'linear-gradient(135deg, #fef3e2 0%, #fde3c8 100%)', icon: 'ShoppingBag' },
   { key: 'buddies', label: '搭子招募', color: '#c0392b', bg: 'linear-gradient(135deg, #fdedec 0%, #fadbd8 100%)', icon: 'UserFilled' },
   { key: 'qa', label: '问答数', color: '#8d6e63', bg: 'linear-gradient(135deg, #f5f2ed 0%, #e8e0d5 100%)', icon: 'ChatDotSquare' },
-]
+] as Array<{ key: keyof DashboardStats; label: string; color: string; bg: string; icon: string }>
 
 onMounted(() => {
   fetchDashboard()

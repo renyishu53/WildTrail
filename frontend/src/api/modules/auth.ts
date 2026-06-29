@@ -5,12 +5,20 @@ export function login(data: LoginRequest) {
   return api.post<ApiResponse<AuthResponseData>>('/auth/login', data)
 }
 
+export function smsLogin(data: { phone: string; code: string }) {
+  return api.post<ApiResponse<AuthResponseData>>('/auth/login/sms', data)
+}
+
 export function register(data: RegisterRequest) {
   return api.post<ApiResponse<AuthResponseData>>('/auth/register', data)
 }
 
 export function sendSmsCode(phone: string) {
   return api.post<ApiResponse<{ cooldown: number; request_id?: string; provider_code?: string }>>('/auth/sms/send', { phone })
+}
+
+export function sendLoginSmsCode(phone: string) {
+  return api.post<ApiResponse<{ cooldown: number; request_id?: string; provider_code?: string }>>('/auth/sms/login/send', { phone })
 }
 
 export function checkSmsCode(phone: string, code: string) {

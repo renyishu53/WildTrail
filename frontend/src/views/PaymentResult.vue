@@ -15,10 +15,11 @@ const pollingTimer = ref<number | null>(null)
 const pollCount = ref<number>(0)
 const maxPollCount = 10
 const autoRedirectTimer = ref<number | null>(null)
+const PENDING_PAYMENT_ORDER_KEY = 'pending_payment_order_id'
 
 onMounted(async () => {
   // 支付宝同步回调参数: out_trade_no, trade_status
-  orderId.value = (route.query.out_trade_no as string) || (route.query.order_id as string) || ''
+  orderId.value = (route.query.out_trade_no as string) || (route.query.order_id as string) || sessionStorage.getItem(PENDING_PAYMENT_ORDER_KEY) || ''
   tradeStatus.value = (route.query.trade_status as string) || ''
 
   if (tradeStatus.value === 'TRADE_SUCCESS' || tradeStatus.value === 'TRADE_FINISHED') {
@@ -32,7 +33,8 @@ onMounted(async () => {
   loading.value = false
 
   // 开始轮询验证订单状态
-  startPolling()
+  await verifyOrderStatus()
+  if (orderStatus.value === 'pending') startPolling()
 })
 
 async function verifyOrderStatus() {
@@ -40,16 +42,18 @@ async function verifyOrderStatus() {
 
   try {
     const res = await getOrderDetail(orderId.value)
-    const order = res.data?.data || res.data
+    const order = res.data?.data
     const backendStatus = order?.status
 
     if (backendStatus === 'paid') {
       orderStatus.value = 'success'
+      sessionStorage.removeItem(PENDING_PAYMENT_ORDER_KEY)
       stopPolling()
       // 支付成功后 5 秒自动跳转到订单列表
       startAutoRedirect(5)
     } else if (backendStatus === 'timeout' || backendStatus === 'cancelled') {
       orderStatus.value = backendStatus
+      sessionStorage.removeItem(PENDING_PAYMENT_ORDER_KEY)
       stopPolling()
     }
   } catch (e) {

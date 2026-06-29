@@ -2,21 +2,34 @@
 import { reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ChatDotRound, Plus, Search, User } from '@element-plus/icons-vue'
+import { ChatDotRound, Plus, Search, User, View } from '@element-plus/icons-vue'
 import { getQAList } from '../api/modules/qa'
 import { getQACategoryLabel, getQATypeLabel } from '../utils'
+import AppPagination from '../components/AppPagination.vue'
+import LikeIcon from '../components/LikeIcon.vue'
+import PrivateMessageDialog from '../components/PrivateMessageDialog.vue'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
 const route = useRoute()
+const authStore = useAuthStore()
 const loading = ref(false)
 const list = ref<Array<Record<string, any>>>([])
 const total = ref(0)
-const page = ref(1)
-const pageSize = ref(12)
+const messageDialogVisible = ref(false)
+const messageTarget = ref<Record<string, any> | null>(null)
 
 function queryString(value: unknown): string {
   return Array.isArray(value) ? String(value[0] || '') : String(value || '')
 }
+
+function queryNumber(value: unknown, fallback: number): number {
+  const num = Number(queryString(value))
+  return Number.isFinite(num) && num > 0 ? num : fallback
+}
+
+const page = ref(queryNumber(route.query.page, 1))
+const pageSize = ref(queryNumber(route.query.page_size, 12))
 
 function normalizeQAType(value: unknown): string {
   const text = queryString(value)
@@ -77,12 +90,13 @@ async function fetchData() {
 }
 
 watch(
-  () => [route.query.keyword, route.query.type, route.query.category],
-  ([keyword, type, category]) => {
+  () => [route.query.keyword, route.query.type, route.query.category, route.query.page, route.query.page_size],
+  ([keyword, type, category, nextPage, nextPageSize]) => {
     searchForm.keyword = queryString(keyword)
     searchForm.type = normalizeQAType(type)
     searchForm.category = queryString(category)
-    page.value = 1
+    page.value = queryNumber(nextPage, 1)
+    pageSize.value = queryNumber(nextPageSize, 12)
     fetchData()
   },
   { immediate: true },
@@ -95,6 +109,8 @@ function handleSearch() {
       keyword: searchForm.keyword || undefined,
       type: searchForm.type || undefined,
       category: searchForm.category || undefined,
+      page: 1,
+      page_size: pageSize.value,
     },
   })
 }
@@ -102,16 +118,35 @@ function handleSearch() {
 function handleReset() {
   Object.assign(searchForm, { keyword: '', type: '', category: '' })
   page.value = 1
-  router.replace({ query: {} })
+  router.replace({ query: { page_size: pageSize.value } })
 }
 
 function handlePageChange(val: number) {
-  page.value = val
-  fetchData()
+  router.replace({ query: { ...route.query, page: val, page_size: pageSize.value } })
+}
+
+function handleSizeChange(val: number) {
+  router.replace({ query: { ...route.query, page: 1, page_size: val } })
 }
 
 function goToDetail(id: number | string) {
   router.push(`/qa/${id}`)
+}
+
+function openPrivateMessage(item: Record<string, any>) {
+  if (!authStore.isLoggedIn) {
+    ElMessage.warning('请先登录')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  const userId = Number(item.author_id || item.user_id || 0)
+  if (!userId || userId === authStore.user?.id) return
+  messageTarget.value = {
+    user_id: userId,
+    username: item.username,
+    avatar: item.avatar,
+  }
+  messageDialogVisible.value = true
 }
 
 function goToPost() {
@@ -154,9 +189,12 @@ function goToPost() {
 
     <div v-loading="loading" class="results-area">
       <el-card v-for="item in list" :key="item.id" class="qa-card" shadow="hover" @click="goToDetail(item.id)">
-        <el-avatar :size="50" :src="item.avatar || ''">
-          <el-icon><User /></el-icon>
-        </el-avatar>
+        <div class="qa-author-block">
+          <el-avatar class="clickable-avatar" :size="50" :src="item.avatar || ''" @click.stop="openPrivateMessage(item)">
+            <el-icon><User /></el-icon>
+          </el-avatar>
+          <span class="qa-author-name">{{ item.username || '匿名用户' }}</span>
+        </div>
 
         <div class="qa-card-body">
           <div class="qa-topline">
@@ -175,8 +213,9 @@ function goToPost() {
           <p class="qa-excerpt">{{ item.excerpt || item.content }}</p>
 
           <div class="qa-stats">
-            <span>👍 {{ item.likes_count || item.likes || 0 }}</span>
+            <span><LikeIcon class="metric-like-icon" /> {{ item.likes_count || item.likes || 0 }}</span>
             <span><el-icon><ChatDotRound /></el-icon> {{ item.replies_count || 0 }}</span>
+            <span><el-icon><View /></el-icon> {{ item.views || 0 }}</span>
             <span>{{ item.created_at || '' }}</span>
           </div>
         </div>
@@ -184,16 +223,17 @@ function goToPost() {
 
       <el-empty v-if="!loading && list.length === 0" description="暂无内容" />
 
-      <div v-if="total > pageSize" class="pagination-wrap">
-        <el-pagination
-          v-model:current-page="page"
-          :page-size="pageSize"
-          :total="total"
-          layout="prev, pager, next, total"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <AppPagination
+        v-if="total > 0"
+        :current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :page-sizes="[6, 12, 24, 48]"
+        @update:current-page="handlePageChange"
+        @update:page-size="handleSizeChange"
+      />
     </div>
+    <PrivateMessageDialog v-model="messageDialogVisible" :target-user="messageTarget" />
   </div>
 </template>
 
@@ -242,6 +282,27 @@ function goToPost() {
   min-width: 0;
 }
 
+.qa-author-block {
+  width: 64px;
+  flex: 0 0 64px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.qa-author-name {
+  max-width: 64px;
+  color: #666;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  word-break: break-word;
+}
+
+.clickable-avatar {
+  cursor: pointer;
+}
+
 .qa-topline {
   display: flex;
   justify-content: space-between;
@@ -257,6 +318,7 @@ function goToPost() {
 }
 
 .qa-author {
+  display: none;
   color: #777;
   font-size: 14px;
   white-space: nowrap;
@@ -292,9 +354,9 @@ function goToPost() {
   gap: 4px;
 }
 
-.pagination-wrap {
-  display: flex;
-  justify-content: center;
-  margin-top: 30px;
+.metric-like-icon {
+  color: #777;
+  font-size: 15px;
 }
+
 </style>

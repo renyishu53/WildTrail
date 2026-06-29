@@ -17,7 +17,7 @@ export const useNotificationStore = defineStore('notifications', () => {
     }
     loading.value = true
     try {
-      const res = await getNotifications({ type })
+      const res = await getNotifications({ type, page_size: 100 })
       const data = res.data?.data as NotificationListData | undefined
       list.value = data?.list || []
     } catch {

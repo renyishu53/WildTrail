@@ -25,6 +25,18 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/RouteList.vue'),
   },
   {
+    path: '/routes/post',
+    name: 'RoutePost',
+    component: () => import('../views/RoutePost.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/routes/:id/edit',
+    name: 'RouteEdit',
+    component: () => import('../views/RoutePost.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/routes/:id',
     name: 'RouteDetail',
     component: () => import('../views/RouteDetail.vue'),
@@ -71,6 +83,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/qa/:id/edit',
+    name: 'QAEdit',
+    component: () => import('../views/QAPost.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/qa/:id',
     name: 'QADetail',
     component: () => import('../views/QADetail.vue'),
@@ -79,6 +97,12 @@ const routes: RouteRecordRaw[] = [
     path: '/profile',
     name: 'Profile',
     component: () => import('../views/Profile.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/messages/:userId?',
+    name: 'Messages',
+    component: () => import('../views/Messages.vue'),
     meta: { requiresAuth: true },
   },
   {
@@ -132,6 +156,12 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/notifications',
     name: 'AdminNotifications',
     component: () => import('../views/admin/Notifications.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true },
+  },
+  {
+    path: '/admin/routes',
+    name: 'AdminRoutes',
+    component: () => import('../views/admin/Routes.vue'),
     meta: { requiresAuth: true, requiresAdmin: true },
   },
   {

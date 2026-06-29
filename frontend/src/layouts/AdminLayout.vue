@@ -6,7 +6,7 @@ import { useNotificationStore } from '../stores/notifications'
 import NotificationPanel from '../components/NotificationPanel.vue'
 import {
   DataAnalysis, DocumentChecked, ShoppingBag, User, List, ArrowDown, Bell,
-  Back, SwitchButton, Setting, ChatDotRound
+  Back, SwitchButton, Setting, ChatDotRound, MapLocation
 } from '@element-plus/icons-vue'
 
 const router = useRouter()
@@ -25,6 +25,7 @@ const activeMenu = computed<string>(() => {
   if (path.startsWith('/admin/users')) return '/admin/users'
   if (path.startsWith('/admin/orders')) return '/admin/orders'
   if (path.startsWith('/admin/notifications')) return '/admin/notifications'
+  if (path.startsWith('/admin/routes')) return '/admin/routes'
   return '/admin'
 })
 
@@ -79,6 +80,10 @@ onMounted(() => {
         <el-menu-item index="/admin/review">
           <el-icon><DocumentChecked /></el-icon>
           <template #title>内容审核</template>
+        </el-menu-item>
+        <el-menu-item index="/admin/routes">
+          <el-icon><MapLocation /></el-icon>
+          <template #title>路线管理</template>
         </el-menu-item>
         <el-menu-item index="/admin/products">
           <el-icon><ShoppingBag /></el-icon>

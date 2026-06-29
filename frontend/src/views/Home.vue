@@ -5,6 +5,7 @@ import { getRoutes } from '../api/modules/routes'
 import { getProducts } from '../api/modules/products'
 import { getBuddies } from '../api/modules/buddy'
 import { ElMessage } from 'element-plus'
+import LikeIcon from '../components/LikeIcon.vue'
 import { firstImage, getDifficultyLabel, getDifficultyType, getBuddyStatusLabel, getProductCategoryLabel, getFitnessLevelLabel, uniqueById } from '../utils'
 import type { Route, Product, Buddy } from '../types'
 
@@ -118,7 +119,7 @@ onMounted(() => loadData())
                 <el-icon><Location /></el-icon> {{ route.distance }}km
               </span>
               <span class="card-meta" v-if="route.likes_count !== undefined">
-                <el-icon><Star /></el-icon> {{ route.likes_count }}
+                <LikeIcon class="metric-like-icon" /> {{ route.likes_count }}
               </span>
             </div>
           </el-card>
@@ -177,7 +178,7 @@ onMounted(() => loadData())
                 {{ getFitnessLevelLabel(buddy.fitness_level) }}
               </el-tag>
               <span class="recruit-count">
-                招募 {{ buddy.recruited_count || 0 }}/{{ buddy.recruit_count || buddy.max_count || 3 }} 人
+                剩余 {{ buddy.recruit_count || 0 }} 人 · 申请 {{ buddy.applicant_count || 0 }} 人
               </span>
             </div>
             <el-tag
@@ -286,6 +287,11 @@ onMounted(() => loadData())
   align-items: center;
   gap: 2px;
   margin-left: 10px;
+}
+
+.metric-like-icon {
+  color: #777;
+  font-size: 14px;
 }
 
 .product-price {

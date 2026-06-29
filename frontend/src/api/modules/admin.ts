@@ -6,27 +6,35 @@ export function getDashboard() {
 }
 
 export function getPendingRoutes() {
-  return api.get<ApiResponse<Array<Record<string, unknown>>>>('/admin/pending/routes')
+  return api.get<ApiResponse<PaginatedData<Record<string, unknown>>>>('/admin/pending/routes')
 }
 
-export function reviewRoute(id: number | string, action: ReviewAction, reason: string) {
+export function reviewRoute(id: number | string, action: ReviewAction, reason = '') {
   return api.put<ApiResponse<null>>(`/admin/review/route/${id}`, null, { params: { action, reason } })
 }
 
 export function getPendingSecondhand() {
-  return api.get<ApiResponse<Array<Record<string, unknown>>>>('/admin/pending/secondhand')
+  return api.get<ApiResponse<PaginatedData<Record<string, unknown>>>>('/admin/pending/secondhand')
 }
 
-export function reviewSecondhand(id: number | string, action: ReviewAction, reason: string) {
+export function reviewSecondhand(id: number | string, action: ReviewAction, reason = '') {
   return api.put<ApiResponse<null>>(`/admin/review/secondhand/${id}`, null, { params: { action, reason } })
 }
 
 export function getPendingQA() {
-  return api.get<ApiResponse<Array<Record<string, unknown>>>>('/admin/pending/qa')
+  return api.get<ApiResponse<PaginatedData<Record<string, unknown>>>>('/admin/pending/qa')
 }
 
-export function reviewQA(id: number | string, action: ReviewAction, reason: string) {
+export function reviewQA(id: number | string, action: ReviewAction, reason = '') {
   return api.put<ApiResponse<null>>(`/admin/review/qa/${id}`, null, { params: { action, reason } })
+}
+
+export function getPendingBuddies() {
+  return api.get<ApiResponse<PaginatedData<Record<string, unknown>>>>('/admin/pending/buddies')
+}
+
+export function reviewBuddy(id: number | string, action: ReviewAction, reason = '') {
+  return api.put<ApiResponse<null>>(`/admin/review/buddy/${id}`, null, { params: { action, reason } })
 }
 
 export function getAdminProducts(params: Record<string, unknown>) {
@@ -59,4 +67,12 @@ export function esSync() {
 
 export function esRebuild() {
   return api.post<ApiResponse<null>>('/admin/es/rebuild')
+}
+
+export function getAdminRoutes(params: Record<string, unknown>) {
+  return api.get<ApiResponse<PaginatedData<Record<string, unknown>>>>('/admin/routes', { params })
+}
+
+export function updateRouteStatus(id: number | string, status: string) {
+  return api.put<ApiResponse<null>>(`/admin/routes/${id}/status`, null, { params: { status } })
 }

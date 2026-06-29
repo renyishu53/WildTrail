@@ -199,6 +199,9 @@ onMounted(() => {
                 <el-dropdown-item command="/orders">
                   <el-icon><List /></el-icon> 我的订单
                 </el-dropdown-item>
+                <el-dropdown-item command="/messages">
+                  <el-icon><Bell /></el-icon> 我的私信
+                </el-dropdown-item>
                 <el-dropdown-item v-if="authStore.isAdmin" command="/admin" divided>
                   <el-icon><Setting /></el-icon> 管理后台
                 </el-dropdown-item>

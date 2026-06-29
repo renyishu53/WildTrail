@@ -69,11 +69,10 @@ export const useCartStore = defineStore('cart', () => {
     items.value = []
   }
 
-  async function checkout() {
-    const res = await createOrder()
-    await clearAll()
+  async function checkout(productIds?: Array<number | string>) {
+    const res = await createOrder(productIds)
     await fetchCart()
-    return res.data
+    return res.data.data
   }
 
   return {

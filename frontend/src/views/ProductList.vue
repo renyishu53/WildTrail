@@ -3,20 +3,28 @@ import { ref, reactive, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getProducts } from '../api/modules/products'
 import { ElMessage } from 'element-plus'
-import { firstImage, getProductCategoryLabel, uniqueByFields, uniqueById } from '../utils'
+import AppPagination from '../components/AppPagination.vue'
+import { firstImage, getProductCategoryLabel, uniqueById } from '../utils'
+import type { Product } from '../types'
 
 const router = useRouter()
 const route = useRoute()
 
 const loading = ref<boolean>(false)
-const list = ref<Array<Record<string, unknown>>>([])
+const list = ref<Product[]>([])
 const total = ref<number>(0)
-const page = ref<number>(1)
-const pageSize = ref<number>(12)
 
 function queryString(value: unknown): string {
   return Array.isArray(value) ? value[0] || '' : String(value || '')
 }
+
+function queryNumber(value: unknown, fallback: number): number {
+  const num = Number(queryString(value))
+  return Number.isFinite(num) && num > 0 ? num : fallback
+}
+
+const page = ref<number>(queryNumber(route.query.page, 1))
+const pageSize = ref<number>(queryNumber(route.query.page_size, 12))
 
 const searchForm = reactive({
   keyword: queryString(route.query.keyword),
@@ -26,11 +34,12 @@ const searchForm = reactive({
 })
 
 watch(
-  () => [route.query.keyword, route.query.category],
-  ([keyword, category]) => {
+  () => [route.query.keyword, route.query.category, route.query.page, route.query.page_size],
+  ([keyword, category, nextPage, nextPageSize]) => {
     searchForm.keyword = queryString(keyword)
     searchForm.category = queryString(category)
-    page.value = 1
+    page.value = queryNumber(nextPage, 1)
+    pageSize.value = queryNumber(nextPageSize, 12)
     fetchData()
   },
   { immediate: true }
@@ -56,12 +65,9 @@ async function fetchData() {
       max_price: searchForm.priceMax ? Number(searchForm.priceMax) : undefined,
     }
     const res = await getProducts(params)
-    list.value = uniqueByFields(
-      uniqueById(res.data?.data?.list || []),
-      ['name', 'category', 'price'],
-    ) as Array<Record<string, unknown>>
+    list.value = uniqueById(res.data?.data?.list || []) as Product[]
     total.value = res.data?.data?.total || 0
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || '加载装备列表失败')
     list.value = []
   } finally {
@@ -74,18 +80,23 @@ function handleSearch() {
   router.replace({ query: {
     keyword: searchForm.keyword || undefined,
     category: searchForm.category || undefined,
+    page: 1,
+    page_size: pageSize.value,
   } })
 }
 
 function handleReset() {
   Object.assign(searchForm, { keyword: '', category: '', priceMin: '', priceMax: '' })
   page.value = 1
-  router.replace({ query: {} })
+  router.replace({ query: { page_size: pageSize.value } })
 }
 
 function handlePageChange(val: number) {
-  page.value = val
-  fetchData()
+  router.replace({ query: { ...route.query, page: val, page_size: pageSize.value } })
+}
+
+function handleSizeChange(val: number) {
+  router.replace({ query: { ...route.query, page: 1, page_size: val } })
 }
 
 function goToDetail(id: number | string) {
@@ -149,15 +160,15 @@ onMounted(() => {
 
       <el-empty v-if="!loading && list.length === 0" description="暂无装备数据" />
 
-      <div class="pagination-wrap" v-if="total > pageSize">
-        <el-pagination
-          v-model:current-page="page"
-          :page-size="pageSize"
-          :total="total"
-          layout="prev, pager, next, total"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <AppPagination
+        v-if="total > 0"
+        :current-page="page"
+        :page-size="pageSize"
+        :total="total"
+        :page-sizes="[6, 12, 24, 48]"
+        @update:current-page="handlePageChange"
+        @update:page-size="handleSizeChange"
+      />
     </div>
   </div>
 </template>
@@ -226,9 +237,4 @@ onMounted(() => {
   font-size: 14px;
 }
 
-.pagination-wrap {
-  display: flex;
-  justify-content: center;
-  margin-top: 30px;
-}
 </style>

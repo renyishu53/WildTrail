@@ -3,9 +3,10 @@ import { ref, onMounted } from 'vue'
 import { getAdminUsers, banUser } from '../../api/modules/admin'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
+import type { UserInfo } from '../../types'
 
 const loading = ref<boolean>(false)
-const list = ref<Array<Record<string, unknown>>>([])
+const list = ref<UserInfo[]>([])
 const total = ref<number>(0)
 const page = ref<number>(1)
 const pageSize = ref<number>(10)
@@ -37,7 +38,7 @@ async function fetchData() {
     const res = await getAdminUsers(params)
     list.value = res.data?.data?.list || []
     total.value = res.data?.data?.total || 0
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || '加载用户列表失败')
     list.value = []
   } finally {
@@ -55,7 +56,7 @@ function handlePageChange(val: number) {
   fetchData()
 }
 
-async function handleToggleBan(row: Record<string, unknown>) {
+async function handleToggleBan(row: UserInfo) {
   const action = row.status === 'banned' ? 'unban' : 'ban'
   const confirmText = action === 'ban' ? '确定封禁该用户吗？' : '确定解封该用户吗？'
   try {
@@ -67,7 +68,7 @@ async function handleToggleBan(row: Record<string, unknown>) {
     await banUser(row.id, action)
     ElMessage.success(action === 'ban' ? '已封禁' : '已解封')
     fetchData()
-  } catch (e) {
+  } catch (e: any) {
     if (e !== 'cancel') ElMessage.error(e.response?.data?.msg || e.message || '操作失败')
   }
 }

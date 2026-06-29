@@ -21,8 +21,8 @@ export function clearCart() {
   return api.post<ApiResponse<null>>('/cart/clear')
 }
 
-export function createOrder() {
-  return api.post<ApiResponse<Order>>('/orders')
+export function createOrder(productIds?: Array<number | string>) {
+  return api.post<ApiResponse<Order>>('/orders', productIds?.length ? { product_ids: productIds.map(Number) } : {})
 }
 
 export function getOrders(status?: string) {
@@ -35,4 +35,8 @@ export function getOrderDetail(id: number | string) {
 
 export function cancelOrder(id: number | string) {
   return api.put<ApiResponse<null>>(`/orders/${id}/cancel`)
+}
+
+export function deleteOrder(id: number | string) {
+  return api.delete<ApiResponse<null>>(`/orders/${id}`)
 }

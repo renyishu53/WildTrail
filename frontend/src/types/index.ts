@@ -19,6 +19,7 @@ export interface UserInfo {
   username: string
   role: 'user' | 'admin'
   identity: string
+  status?: string
   avatar?: string
   phone?: string
   email?: string
@@ -59,10 +60,22 @@ export interface Route {
   images?: string[] | string
   difficulty: string
   distance?: number
+  elevation?: number
+  region?: string
+  season?: string
+  views?: number
+  likes?: number
   likes_count?: number
+  favorites_count?: number
   description?: string
+  supplies?: string
+  risk_tips?: string
   category?: string
   status?: string
+  publisher_id?: number
+  comments?: Array<Record<string, unknown>>
+  is_liked?: boolean
+  is_favorited?: boolean
   created_at?: string
 }
 
@@ -77,6 +90,9 @@ export interface Product {
   category?: string
   description?: string
   stock?: number
+  sales?: number
+  original_price?: number
+  bundle_info?: string
   status?: string
 }
 
@@ -89,10 +105,12 @@ export interface SecondhandItem {
   image?: string
   images?: string[] | string
   cover?: string
+  category?: string
   condition?: string
   description?: string
   status?: string
   seller_id?: number
+  seller_name?: string
   created_at?: string
 }
 
@@ -110,6 +128,29 @@ export interface Buddy {
   status: string
   description?: string
   creator_id?: number
+  publisher_id?: number
+  username?: string
+  avatar?: string
+  likes?: number
+  likes_count?: number
+  is_liked?: boolean
+  favorites_count?: number
+  views?: number
+  applicant_count?: number
+  approved_count?: number
+  has_applied?: boolean
+  apply_status?: string | null
+  comments?: BuddyComment[]
+  created_at?: string
+}
+
+export interface BuddyComment {
+  id: number
+  user_id: number
+  username?: string
+  avatar?: string
+  content: string
+  replies?: BuddyComment[]
   created_at?: string
 }
 
@@ -120,7 +161,11 @@ export interface QA {
   content: string
   category?: string
   type?: string
+  likes?: number
   likes_count?: number
+  is_liked?: boolean
+  favorites_count?: number
+  views?: number
   replies_count?: number
   user_id?: number
   username?: string
@@ -131,6 +176,9 @@ export interface QA {
 export interface QAReply {
   id: number
   content: string
+  likes?: number
+  likes_count?: number
+  is_liked?: boolean
   user_id?: number
   username?: string
   created_at?: string
@@ -140,9 +188,15 @@ export interface QAReply {
 export interface Order {
   id: number
   order_no?: string
+  user_id?: number
   status: string
   total_amount?: number
+  amount?: number
   items?: OrderItem[]
+  items_summary?: string
+  pay_url?: string
+  pay_form?: string
+  create_time?: string
   created_at?: string
 }
 
@@ -150,10 +204,15 @@ export interface Order {
 export interface OrderItem {
   id?: number
   product_id?: number
+  name?: string
   product_name?: string
   price: number
   quantity: number
+  stock?: number
   image?: string
+  images?: string[] | string
+  cover?: string
+  is_secondhand?: boolean
 }
 
 /** 通知 */
@@ -187,7 +246,16 @@ export interface DashboardData {
   order_count?: number
   today_orders?: number
   revenue?: number
-  [key: string]: unknown
+  users?: number
+  routes_published?: number
+  products_listed?: number
+  secondhand_listed?: number
+  buddy_recruiting?: number
+  qa_published?: number
+  orders_paid?: number
+  pending_routes?: number
+  pending_secondhand?: number
+  pending_qa?: number
 }
 
 /** 搭子申请审核操作 */

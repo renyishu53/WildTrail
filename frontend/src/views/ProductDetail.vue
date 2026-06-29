@@ -1,28 +1,37 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getProductDetail } from '../api/modules/products'
-import { useCartStore } from '../stores/cart'
-import { useAuthStore } from '../stores/auth'
+import { ArrowLeft, ShoppingCart } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { normalizeImages, getProductCategoryLabel } from '../utils'
+import { getProductDetail } from '../api/modules/products'
+import { useAuthStore } from '../stores/auth'
+import { useCartStore } from '../stores/cart'
+import { getProductCategoryLabel, normalizeImages } from '../utils'
+import type { Product } from '../types'
 
 const route = useRoute()
 const router = useRouter()
 const cartStore = useCartStore()
 const authStore = useAuthStore()
 
-const detail = ref<Record<string, unknown>>({})
-const loading = ref<boolean>(true)
-const quantity = ref<number>(1)
-const detailImages = computed(() => normalizeImages(detail.value.images || detail.value.image || detail.value.cover).slice(0, 3))
+const detail = ref<Product | null>(null)
+const loading = ref(true)
+const quantity = ref(1)
+const routeId = computed(() => {
+  const id = route.params.id
+  return Array.isArray(id) ? id[0] : id
+})
+const detailImages = computed(() => {
+  if (!detail.value) return normalizeImages(null)
+  return normalizeImages(detail.value.images || detail.value.image || detail.value.cover).slice(0, 3)
+})
 
 async function fetchDetail() {
   loading.value = true
   try {
-    const res = await getProductDetail(route.params.id)
+    const res = await getProductDetail(routeId.value)
     detail.value = res.data.data
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || '加载装备详情失败')
   } finally {
     loading.value = false
@@ -30,9 +39,15 @@ async function fetchDetail() {
 }
 
 async function handleAddToCart() {
+  if (!detail.value) return
   if (!authStore.isLoggedIn) {
     ElMessage.warning('请先登录')
     router.push('/login')
+    return
+  }
+  if (quantity.value > Number(detail.value.stock || 0)) {
+    ElMessage.warning(`商品库存不足，当前库存 ${detail.value.stock || 0} 件`)
+    quantity.value = Math.max(1, Number(detail.value.stock || 1))
     return
   }
   try {
@@ -41,7 +56,7 @@ async function handleAddToCart() {
       quantity: quantity.value,
     })
     ElMessage.success('已加入购物车')
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || '加入购物车失败')
   }
 }
@@ -62,42 +77,36 @@ onMounted(() => fetchDetail())
 <template>
   <div class="product-detail-page" v-loading="loading">
     <template v-if="detail">
+      <div class="detail-toolbar">
+        <el-button plain @click="router.push('/products')">
+          <el-icon><ArrowLeft /></el-icon>
+          返回装备列表
+        </el-button>
+      </div>
+
       <el-row :gutter="30">
-        <!-- Images -->
         <el-col :md="12" :sm="24">
           <el-carousel height="420px" indicator-position="outside" class="detail-carousel">
             <el-carousel-item v-for="img in detailImages" :key="img">
-              <el-image
-                :src="img"
-                fit="cover"
-                :preview-src-list="detailImages"
-                class="main-image"
-              />
+              <el-image :src="img" fit="cover" :preview-src-list="detailImages" class="main-image" />
             </el-carousel-item>
           </el-carousel>
         </el-col>
 
-        <!-- Info -->
         <el-col :md="12" :sm="24">
           <div class="product-info">
             <h1 class="product-name">{{ detail.name }}</h1>
 
             <div class="product-tags">
               <el-tag v-if="detail.category" type="primary" effect="plain">{{ getProductCategoryLabel(detail.category) }}</el-tag>
-              <el-tag
-                v-if="detail.stock !== undefined"
-                :type="getStockStatus(detail.stock).type"
-                effect="plain"
-              >
+              <el-tag v-if="detail.stock !== undefined" :type="getStockStatus(detail.stock).type" effect="plain">
                 {{ getStockStatus(detail.stock).text }}
               </el-tag>
             </div>
 
             <div class="price-section">
               <span class="price-label">价格</span>
-              <span class="price-value">
-                <span class="symbol">￥</span>{{ detail.price }}
-              </span>
+              <span class="price-value"><span class="symbol">¥</span>{{ detail.price }}</span>
             </div>
 
             <div class="description-section">
@@ -105,34 +114,23 @@ onMounted(() => fetchDetail())
               <p>{{ detail.description || '暂无描述' }}</p>
             </div>
 
-            <div v-if="detail.stock > 0" class="action-section">
+            <div v-if="(detail.stock || 0) > 0" class="action-section">
               <div class="quantity-row">
                 <span class="qty-label">数量</span>
-                <el-input-number
-                  v-model="quantity"
-                  :min="1"
-                  :max="detail.stock || 99"
-                  size="large"
-                />
+                <el-input-number v-model="quantity" :min="1" :max="detail.stock || 99" size="large" />
               </div>
 
               <div class="btn-row">
                 <el-button type="primary" size="large" @click="handleAddToCart">
-                  <el-icon><ShoppingCart /></el-icon> 加入购物车
+                  <el-icon><ShoppingCart /></el-icon>
+                  加入购物车
                 </el-button>
                 <el-button size="large" @click="goToCart">去购物车</el-button>
               </div>
             </div>
 
-            <!-- Bundle info -->
             <div v-if="detail.bundle_info" class="bundle-section">
-              <el-alert
-                :title="'套装信息'"
-                :description="detail.bundle_info"
-                type="success"
-                :closable="false"
-                show-icon
-              />
+              <el-alert title="套装信息" :description="detail.bundle_info" type="success" :closable="false" show-icon />
             </div>
           </div>
         </el-col>
@@ -146,6 +144,10 @@ onMounted(() => fetchDetail())
 <style scoped>
 .product-detail-page {
   padding-bottom: 40px;
+}
+
+.detail-toolbar {
+  margin-bottom: 16px;
 }
 
 .detail-carousel {

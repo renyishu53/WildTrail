@@ -2,9 +2,10 @@
 import { ref, onMounted } from 'vue'
 import { getAdminOrders } from '../../api/modules/admin'
 import { ElMessage } from 'element-plus'
+import type { Order } from '../../types'
 
 const loading = ref<boolean>(false)
-const list = ref<Array<Record<string, unknown>>>([])
+const list = ref<Order[]>([])
 const total = ref<number>(0)
 const page = ref<number>(1)
 const pageSize = ref<number>(10)
@@ -12,14 +13,14 @@ const statusFilter = ref<string>('')
 
 const statusOptions = [
   { value: '', label: '全部' },
-  { value: 'pending', label: '待支付' },
+  { value: 'pending_pay', label: '待支付' },
   { value: 'paid', label: '已支付' },
   { value: 'cancelled', label: '已取消' },
   { value: 'timeout', label: '已超时' },
 ]
 
-const statusMap = {
-  pending: { label: '待支付', type: 'warning' },
+const statusMap: Record<string, { label: string; type: string }> = {
+  pending_pay: { label: '待支付', type: 'warning' },
   paid: { label: '已支付', type: 'success' },
   cancelled: { label: '已取消', type: 'info' },
   timeout: { label: '已超时', type: 'danger' },
@@ -36,7 +37,7 @@ async function fetchData() {
     const res = await getAdminOrders(params)
     list.value = res.data?.data?.list || []
     total.value = res.data?.data?.total || 0
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || '加载订单列表失败')
     list.value = []
   } finally {
@@ -55,11 +56,11 @@ function handlePageChange(val: number) {
 }
 
 function getStatusLabel(status: string): string {
-  return (statusMap as Record<string, { label: string }>)[status]?.label || status
+  return statusMap[status]?.label || status
 }
 
 function getStatusType(status: string): string {
-  return (statusMap as Record<string, { type: string }>)[status]?.type || 'info'
+  return statusMap[status]?.type || 'info'
 }
 
 onMounted(() => fetchData())

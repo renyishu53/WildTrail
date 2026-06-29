@@ -150,13 +150,14 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { getNotifications, markRead, markAllRead } from '@/api/modules/notifications'
+import type { Notification as AppNotification } from '@/types'
 
 // 响应式数据
 const loading = ref<boolean>(false)
-const selectedRows = ref<any[]>([])
+const selectedRows = ref<AppNotification[]>([])
 
 // 表格数据
-const tableData = ref<any[]>([])
+const tableData = ref<AppNotification[]>([])
 const pagination = reactive({
   page: 1,
   pageSize: 20,
@@ -172,7 +173,7 @@ const filters = reactive({
 // 详情对话框
 const detailDialog = reactive({
   visible: false,
-  data: {}
+  data: null as AppNotification | null,
 })
 
 // 获取通知列表
@@ -203,7 +204,7 @@ async function fetchNotifications() {
 }
 
 // 事件处理
-function handleSelectionChange(rows: any[]) {
+function handleSelectionChange(rows: AppNotification[]) {
   selectedRows.value = rows
 }
 
@@ -263,7 +264,7 @@ function formatTime(timeStr: string): string {
 }
 
 // 标记已读
-async function markAsRead(row: any) {
+async function markAsRead(row: AppNotification) {
   try {
     await markRead(row.id)
     row.is_read = true
@@ -305,7 +306,7 @@ async function markSelectedAsRead() {
 }
 
 // 查看详情
-function viewDetails(row: any) {
+function viewDetails(row: AppNotification) {
   detailDialog.data = row
   detailDialog.visible = true
 }

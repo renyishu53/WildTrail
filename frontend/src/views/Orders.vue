@@ -9,7 +9,7 @@ import type { Order } from '../types'
 const router = useRouter()
 
 const loading = ref<boolean>(false)
-const list = ref<Array<Record<string, unknown>>>([])
+const list = ref<Order[]>([])
 const total = ref<number>(0)
 const page = ref<number>(1)
 const pageSize = ref<number>(10)
@@ -39,7 +39,7 @@ async function fetchData() {
     const arr = Array.isArray(data) ? data : (data?.list || [])
     list.value = arr
     total.value = Array.isArray(data) ? data.length : (data?.total || 0)
-  } catch (e) {
+  } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.message || '加载订单失败')
     list.value = []
   } finally {
@@ -57,12 +57,14 @@ function handlePageChange(val: number) {
   fetchData()
 }
 
-async function handlePay(row: Record<string, unknown>) {
+async function handlePay(row: Order & { order_id?: number | string }) {
   try {
-    const res = await payOrder(row.id || row.order_id)
-    const payUrl = res.data?.pay_url || res.data?.data?.pay_url
+    const orderId = row.id || row.order_id
+    const res = await payOrder(orderId)
+    const payUrl = res.data?.data?.pay_url as string | undefined
     if (payUrl) {
       // 直接跳转到支付宝支付页面
+      sessionStorage.setItem('pending_payment_order_id', String(orderId))
       window.location.href = payUrl
     } else {
       ElMessage.error('获取支付链接失败')
@@ -73,7 +75,7 @@ async function handlePay(row: Record<string, unknown>) {
   }
 }
 
-function handleRowClick(row) {
+function handleRowClick(row: Order & { order_id?: number | string }) {
   // Toggle expand
   const idx = expandedRows.value.indexOf(row.id || row.order_id)
   if (idx > -1) {

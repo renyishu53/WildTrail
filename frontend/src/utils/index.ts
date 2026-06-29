@@ -128,9 +128,10 @@ export const FITNESS_LEVEL_MAP: Record<string, string> = {
 }
 
 export const BUDDY_STATUS_MAP: Record<string, string> = {
+  pending: '待审核',
   recruiting: '招募中',
   full: '已满员',
-  completed: '已结束',
+  completed: '已截止',
   cancelled: '已取消',
 }
 

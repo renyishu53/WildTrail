@@ -13,7 +13,7 @@ import {
   setUser,
   removeUser,
 } from '../utils'
-import { login as loginApi, register as registerApi, logout as logoutApi, getMe } from '../api/modules/auth'
+import { login as loginApi, smsLogin as smsLoginApi, register as registerApi, logout as logoutApi, getMe } from '../api/modules/auth'
 import { switchIdentity as switchIdentityApi } from '../api/modules/users'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -28,6 +28,20 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(username: string, password: string) {
     const res = await loginApi({ username, password })
+    const { access_token, refresh_token, user: userData, redirect_hint } = res.data.data
+
+    token.value = access_token
+    setToken(access_token)
+    setRefreshToken(refresh_token)
+
+    user.value = userData
+    setUser(userData)
+
+    return { user: userData, redirectHint: redirect_hint || '/' }
+  }
+
+  async function loginBySms(phone: string, code: string) {
+    const res = await smsLoginApi({ phone, code })
     const { access_token, refresh_token, user: userData, redirect_hint } = res.data.data
 
     token.value = access_token
@@ -106,6 +120,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoggedIn,
     isAdmin,
     login,
+    loginBySms,
     register,
     logout,
     restoreSession,

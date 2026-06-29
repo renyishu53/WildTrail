@@ -123,7 +123,7 @@ async function handleToggleStatus(row: Record<string, unknown>) {
       cancelButtonText: '取消',
       type: 'warning',
     })
-    await toggleProductStatus(row.id, newStatus)
+    await toggleProductStatus(row.id as number | string, newStatus)
     ElMessage.success(`${actionText}成功`)
     fetchData()
   } catch (e) {
@@ -224,7 +224,11 @@ onMounted(() => fetchData())
       </div>
 
       <el-table :data="list" v-loading="loading" style="width: 100%">
-        <el-table-column label="ID" prop="id" width="70" />
+        <el-table-column :label="activeTab === 'secondhand' ? '用户ID' : 'ID'" width="80">
+          <template #default="{ row }">
+            {{ activeTab === 'secondhand' ? (row.seller_id ?? '-') : row.id }}
+          </template>
+        </el-table-column>
         <el-table-column label="名称" prop="name" min-width="160" show-overflow-tooltip />
         <el-table-column label="分类" width="90">
           <template #default="{ row }">

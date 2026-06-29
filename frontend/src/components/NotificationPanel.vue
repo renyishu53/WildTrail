@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useNotificationStore } from '../stores/notifications'
 import { Bell, Check } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { getQADetail } from '../api/modules/qa'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -12,6 +14,16 @@ const emit = defineEmits(['update:visible'])
 const router = useRouter()
 const store = useNotificationStore()
 const drawerVisible = ref(false)
+const now = ref(Date.now())
+let timer: ReturnType<typeof setInterval> | null = null
+
+onMounted(() => {
+  timer = setInterval(() => { now.value = Date.now() }, 30000)
+})
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
 
 watch(() => props.visible, (val) => {
   drawerVisible.value = val
@@ -47,6 +59,7 @@ function getTypeLabel(type: string): string {
     post_like: '内容点赞',
     post_favorite: '内容收藏',
     post_comment: '内容评论',
+    private_message: '私信',
   }
   return map[enumValue(type)] || '通知'
 }
@@ -54,11 +67,19 @@ function getTypeLabel(type: string): string {
 function getTimeStr(dateStr: string): string {
   if (!dateStr) return ''
   const d = new Date(dateStr)
-  const diff = Date.now() - d.getTime()
+  if (isNaN(d.getTime())) return ''
+  const diff = now.value - d.getTime()
   if (diff < 60000) return '刚刚'
   if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`
   if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`
   return d.toLocaleDateString('zh-CN')
+}
+
+function getBeijingTimeStr(dateStr: string): string {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return ''
+  return d.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 }
 
 function targetPath(item: Record<string, unknown>): string {
@@ -68,7 +89,14 @@ function targetPath(item: Record<string, unknown>): string {
 
   if (type === 'admin_post_review' || type === 'admin_secondhand_review') return '/admin/review'
   if (type === 'admin_order_status') return '/admin/orders'
+  if (type === 'private_message' && targetType === 'user' && targetId) return `/messages/${targetId}`
   if (type.startsWith('order_') || type === 'shipping') return '/orders'
+  if (type === 'post_review' && targetType === 'qa') return '/profile?tab=qa'
+  if (type === 'buddy_application' && targetType === 'buddy') {
+    const title = String(item.title || '')
+    const content = String(item.content || '')
+    if (title.includes('新的搭子申请') || content.includes('前往个人中心处理')) return '/profile?tab=buddies'
+  }
   if (!targetId) return ''
 
   if (targetType === 'route') return `/routes/${targetId}`
@@ -83,6 +111,20 @@ async function handleNotificationClick(item: Record<string, unknown>) {
   await store.readOne(item.id as number)
   const path = targetPath(item)
   if (path) {
+    if (enumValue(item.target_type) === 'qa' && path.startsWith('/qa/')) {
+      try {
+        const res = await getQADetail(item.target_id as number | string)
+        const qaId = res.data?.data?.id
+        if (qaId) {
+          drawerVisible.value = false
+          router.push(`/qa/${qaId}`)
+          return
+        }
+      } catch {
+        ElMessage.warning('内容不存在或已被删除')
+        return
+      }
+    }
     drawerVisible.value = false
     router.push(path)
   }
@@ -116,7 +158,7 @@ async function handleNotificationClick(item: Record<string, unknown>) {
             <span class="notif-type">{{ getTypeLabel(item.type) }}</span>
             <strong class="notif-title">{{ item.title }}</strong>
             <span class="notif-text">{{ item.content }}</span>
-            <span class="notif-time">{{ getTimeStr(item.created_at) }}</span>
+            <span class="notif-time" :title="getBeijingTimeStr(item.created_at)">{{ getTimeStr(item.created_at) }}</span>
           </span>
         </button>
       </template>

@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from './stores/auth'
 import AdminLayout from './layouts/AdminLayout.vue'
 import UserLayout from './layouts/UserLayout.vue'
 
 const route = useRoute()
+const authStore = useAuthStore()
 const isAdmin = computed<boolean>(() => route.path.startsWith('/admin'))
+
+onMounted(async () => {
+  if (authStore.isLoggedIn) {
+    await authStore.restoreSession()
+  }
+})
 </script>
 
 <template>
