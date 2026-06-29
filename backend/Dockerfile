@@ -1,19 +1,12 @@
 # ============================================
 # 山野智行 - FastAPI 后端 Dockerfile
 # ============================================
-FROM python:3.12-slim
+FROM python:3.12
 
 LABEL maintainer="wsrcy"
 LABEL description="山野智行 FastAPI Backend"
 
 WORKDIR /app
-
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        gcc \
-        libc-dev \
-        libffi-dev \
-    && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir \
