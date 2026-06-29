@@ -129,8 +129,8 @@ services:
       - ALIPAY_APP_PRIVATE_KEY_PATH=alipay/app_private_key.pem
       - ALIPAY_ALIPAY_PUBLIC_KEY_PATH=alipay/alipay_public_key.pem
       - ALIPAY_GATEWAY=https://openapi-sandbox.dl.alipaydev.com/gateway.do
-      - ALIPAY_NOTIFY_URL=http://n46a534b.natappfree.cc/api/payment/callback
-      - ALIPAY_RETURN_URL=http://n46a534b.natappfree.cc/api/payment/callback
+      - ALIPAY_NOTIFY_URL=http://120.55.242.113/api/payment/callback
+      - ALIPAY_RETURN_URL=http://120.55.242.113/api/payment/callback
       - ALIPAY_SIGN_TYPE=RSA2
       # 阿里云短信
       - ALIYUN_ACCESS_KEY_ID=[REDACTED]
