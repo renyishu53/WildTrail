@@ -97,6 +97,7 @@ services:
       dockerfile: Dockerfile
     container_name: shanye-backend
     environment:
+      - TZ=Asia/Shanghai
       - SHANYE_ENV=production
       - DEBUG=false
       - APP_HOST=0.0.0.0
