@@ -75,6 +75,18 @@ async function handlePay(row: Order & { order_id?: number | string }) {
   }
 }
 
+async function handleCancel(row: Order & { order_id?: number | string }) {
+  const orderId = row.id || row.order_id
+  try {
+    await cancelOrder(orderId as number)
+    ElMessage.success('订单已取消')
+    fetchData()
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { msg?: string } }; message?: string }
+    ElMessage.error(err.response?.data?.msg || err.message || '取消订单失败')
+  }
+}
+
 function handleRowClick(row: Order & { order_id?: number | string }) {
   // Toggle expand
   const idx = expandedRows.value.indexOf(row.id || row.order_id)
@@ -154,16 +166,16 @@ onMounted(() => fetchData())
             {{ row.created_at || row.create_time }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100">
+        <el-table-column label="操作" width="160">
           <template #default="{ row }">
-            <el-button
-              v-if="row.status === 'pending_pay'"
-              type="primary"
-              size="small"
-              @click.stop="handlePay(row)"
-            >
-              去支付
-            </el-button>
+            <template v-if="row.status === 'pending_pay'">
+              <el-button type="primary" size="small" @click.stop="handlePay(row)">
+                去支付
+              </el-button>
+              <el-button type="danger" size="small" plain @click.stop="handleCancel(row)">
+                取消
+              </el-button>
+            </template>
           </template>
         </el-table-column>
       </el-table>
