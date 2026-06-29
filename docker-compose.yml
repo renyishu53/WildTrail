@@ -140,7 +140,7 @@ services:
       # 上传与前端
       - UPLOAD_MAX_SIZE_MB=10
       - STATIC_DIR=static
-      - FRONTEND_URL=http://localhost
+      - FRONTEND_URL=http://120.55.242.113
     ports:
       - "8000:8000"
     volumes:
