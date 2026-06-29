@@ -7,6 +7,5 @@ dist/
 .vscode/
 .dockerignore
 Dockerfile
-nginx.conf
 *.log
 npm-debug.log*
