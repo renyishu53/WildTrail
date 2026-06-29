@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.git
+.gitignore
+.idea/
+.vscode/
+.dockerignore
+Dockerfile
+nginx.conf
+*.log
+npm-debug.log*
