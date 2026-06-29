@@ -148,7 +148,7 @@ def search_buddies(
 ):
     """Search recruiting buddies from DB so newly published posts survive refresh."""
     _refresh_expired_buddies(db)
-    query = db.query(HikingBuddy).filter(HikingBuddy.status.in_([BuddyStatus.RECRUITING, BuddyStatus.FULL]))
+    query = db.query(HikingBuddy).filter(HikingBuddy.status.in_([BuddyStatus.RECRUITING, BuddyStatus.FULL, BuddyStatus.COMPLETED]))
     if fitness_level:
         query = query.filter(HikingBuddy.fitness_level == fitness_level)
 
