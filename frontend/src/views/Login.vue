@@ -180,7 +180,8 @@ onBeforeUnmount(() => {
           :rules="rules"
           label-position="top"
           class="login-form"
-          @keydown.enter="handleLogin"
+          @submit.prevent
+          @keydown.enter.prevent="handleLogin"
         >
           <template v-if="isAdminLogin || loginMode === 'password'">
             <el-form-item label="用户名" prop="username">

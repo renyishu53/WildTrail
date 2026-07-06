@@ -11,9 +11,11 @@ AUTH_WHITELIST = [
     # 认证相关端点
     "/api/auth/register",
     "/api/auth/login",
+    "/api/auth/login/sms",
     "/api/auth/refresh",
     "/api/auth/logout",
     "/api/auth/sms/send",
+    "/api/auth/sms/login/send",
     "/api/auth/sms/check",
     # 支付回调
     "/api/payment/callback",
