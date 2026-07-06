@@ -26,4 +26,5 @@ class Comment(Base):
     target_id = Column(Integer, nullable=False)
     parent_id = Column(Integer, nullable=True, default=None)
     content = Column(Text, nullable=False)
+    likes = Column(Integer, default=0)  # 评论点赞数
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
