@@ -137,6 +137,11 @@ services:
       - ALIYUN_ACCESS_KEY_ID=[REDACTED]
       - ALIYUN_ACCESS_KEY_SECRET=[REDACTED]
       - ALIYUN_DYPNS_ENDPOINT=dypnsapi.aliyuncs.com
+      - ALIYUN_SMS_SIGN_NAME=云渚科技验证平台
+      - ALIYUN_SMS_SIGN_CANDIDATES=云渚科技验证平台,云渚科技验证服务,速通互联验证码,速通互联验证平台,速通互联验证服务
+      - ALIYUN_SMS_TEMPLATE_CODE=100001
+      - ALIYUN_SMS_SCHEME_NAME=
+      - ALIYUN_SMS_MOCK=false
       # 上传与前端
       - UPLOAD_MAX_SIZE_MB=10
       - STATIC_DIR=static
