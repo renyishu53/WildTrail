@@ -1,7 +1,7 @@
 """
 徒步路线路由 - 搜索、详情、创建、点赞、评论
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request, HTTPException, Query
 from pydantic import BaseModel
@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from models import get_db
 from models.route import HikingRoute, RouteStatus
+from models.route_waypoint import RouteWaypoint
 from models.favorite import Comment, CommentType, Favorite, FavoriteType
 from models.user import User, UserRole
 from utils.response import success, error, paginate, to_beijing_time, unique_by_id
@@ -47,6 +48,16 @@ class CommentBody(BaseModel):
     parent_id: int | None = None
 
 
+class WaypointBody(BaseModel):
+    sequence: int = 1
+    name: str
+    latitude: float | None = None
+    longitude: float | None = None
+    distance_from_start: float | None = None
+    elevation: int | None = None
+    note: str = ""
+
+
 def _split_images(value: str | None) -> list[str]:
     if not value:
         return []
@@ -61,6 +72,27 @@ def _join_images(value: str | list[str] | None) -> str:
 
 def _normalize_text(value: str | None) -> str:
     return (value or "").strip().lower()
+
+
+def _estimated_duration_hours(distance: float | None, elevation: int | None) -> float | None:
+    """Estimate moving time from existing route metrics (Naismith-style baseline)."""
+    if distance is None:
+        return None
+    return round(max(float(distance) / 4.0 + max(int(elevation or 0), 0) / 600.0, 0.5), 1)
+
+
+def _freshness_days(updated_at: datetime | None, created_at: datetime | None) -> int | None:
+    value = updated_at or created_at
+    if not value:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return max(0, (datetime.now(timezone.utc) - value).days)
+
+
+def _route_completeness(route: HikingRoute) -> int:
+    fields = [route.description, route.supplies, route.risk_tips, route.cover_image, route.season]
+    return round(sum(bool(str(value or '').strip()) for value in fields) / len(fields) * 100)
 
 
 # ─── ES同步辅助 ───────────────────────────────────────────
@@ -103,6 +135,7 @@ def search_routes(
     region: str = Query(default=""),
     difficulty: str = Query(default=""),
     season: str = Query(default=""),
+    sort: Literal["recommended", "latest", "updated", "popular", "favorites", "distance_asc", "difficulty"] = Query(default="recommended"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=12, ge=1, le=50),
     db: Session = Depends(get_db),
@@ -152,6 +185,10 @@ def search_routes(
             "likes_count": route.likes,
             "favorites_count": favorite_counts.get(route.id, 0),
             "created_at": to_beijing_time(route.created_at),
+            "updated_at": to_beijing_time(route.updated_at),
+            "estimated_duration_hours": _estimated_duration_hours(route.distance, route.elevation),
+            "freshness_days": _freshness_days(route.updated_at, route.created_at),
+            "completeness_score": _route_completeness(route),
         }
         haystack = f"{item.get('title') or ''} {item.get('region') or ''} {item.get('description') or ''}".lower()
         if keyword_text and keyword_text not in haystack:
@@ -159,6 +196,25 @@ def search_routes(
         items.append(item)
 
     items = unique_by_id(items)
+    difficulty_rank = {"easy": 1, "medium": 2, "hard": 3}
+    if sort == "latest":
+        items.sort(key=lambda item: (item.get("created_at") or "", item["id"]), reverse=True)
+    elif sort == "updated":
+        items.sort(key=lambda item: (item.get("updated_at") or item.get("created_at") or "", item["id"]), reverse=True)
+    elif sort == "popular":
+        items.sort(key=lambda item: (item.get("views", 0) + item.get("likes", 0) * 4, item["id"]), reverse=True)
+    elif sort == "favorites":
+        items.sort(key=lambda item: (item.get("favorites_count", 0), item["id"]), reverse=True)
+    elif sort == "distance_asc":
+        items.sort(key=lambda item: (item.get("distance") is None, item.get("distance") or 0, item["id"]))
+    elif sort == "difficulty":
+        items.sort(key=lambda item: (difficulty_rank.get(item.get("difficulty"), 99), item["id"]))
+    else:
+        items.sort(key=lambda item: (
+            item.get("completeness_score", 0),
+            item.get("views", 0) + item.get("likes", 0) * 4 + item.get("favorites_count", 0) * 6,
+            item.get("updated_at") or item.get("created_at") or "",
+        ), reverse=True)
     total = len(items)
     start_idx = (page - 1) * page_size
     return paginate(items[start_idx:start_idx + page_size], total, page, page_size)
@@ -265,6 +321,14 @@ def get_route(route_id: int, request: Request, db: Session = Depends(get_db)):
             "created_at": to_beijing_time(comment.created_at),
         }
 
+    try:
+        waypoints = db.query(RouteWaypoint).filter(RouteWaypoint.route_id == route_id).order_by(
+            RouteWaypoint.sequence.asc(), RouteWaypoint.id.asc()
+        ).all()
+    except Exception:
+        # Existing installations can deploy the API before running the optional migration.
+        waypoints = []
+
     images = _split_images(route.images)
     if not images and route.cover_image:
         images = [route.cover_image]
@@ -294,6 +358,23 @@ def get_route(route_id: int, request: Request, db: Session = Depends(get_db)):
         "is_liked": is_liked,
         "is_favorited": is_favorited,
         "created_at": to_beijing_time(route.created_at),
+        "updated_at": to_beijing_time(route.updated_at),
+        "estimated_duration_hours": _estimated_duration_hours(route.distance, route.elevation),
+        "freshness_days": _freshness_days(route.updated_at, route.created_at),
+        "completeness_score": _route_completeness(route),
+        "waypoints": [
+            {
+                "id": point.id,
+                "sequence": point.sequence,
+                "name": point.name,
+                "latitude": point.latitude,
+                "longitude": point.longitude,
+                "distance_from_start": point.distance_from_start,
+                "elevation": point.elevation,
+                "note": point.note or "",
+            }
+            for point in waypoints
+        ],
         "comments": [
             {
                 **comment_payload(c),
@@ -302,6 +383,40 @@ def get_route(route_id: int, request: Request, db: Session = Depends(get_db)):
             for c in comments
         ],
     })
+
+
+@router.put("/{route_id}/waypoints")
+def replace_route_waypoints(
+    route_id: int,
+    body: list[WaypointBody],
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Replace route waypoints as a single atomic edit by owner or admin."""
+    route = db.query(HikingRoute).filter(HikingRoute.id == route_id).first()
+    if not route:
+        return error(404, "路线不存在")
+    user = db.query(User).filter(User.id == request.state.user_id).first()
+    if route.publisher_id != request.state.user_id and (not user or user.role != UserRole.ADMIN):
+        return error(403, "无权修改路线节点")
+    try:
+        db.query(RouteWaypoint).filter(RouteWaypoint.route_id == route_id).delete(synchronize_session=False)
+        for index, item in enumerate(body, start=1):
+            db.add(RouteWaypoint(
+                route_id=route_id,
+                sequence=item.sequence or index,
+                name=item.name.strip(),
+                latitude=item.latitude,
+                longitude=item.longitude,
+                distance_from_start=item.distance_from_start,
+                elevation=item.elevation,
+                note=item.note.strip(),
+            ))
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        return error(503, "路线节点功能尚未完成数据库迁移")
+    return success({"route_id": route_id, "count": len(body)}, "路线节点已更新")
 
 
 @router.post("")

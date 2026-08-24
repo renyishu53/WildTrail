@@ -77,6 +77,22 @@ export interface Route {
   is_liked?: boolean
   is_favorited?: boolean
   created_at?: string
+  updated_at?: string
+  estimated_duration_hours?: number
+  freshness_days?: number
+  completeness_score?: number
+  waypoints?: RouteWaypoint[]
+}
+
+export interface RouteWaypoint {
+  id: number
+  sequence: number
+  name: string
+  latitude?: number
+  longitude?: number
+  distance_from_start?: number
+  elevation?: number
+  note?: string
 }
 
 /** 商品 */

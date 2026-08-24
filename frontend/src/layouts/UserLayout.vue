@@ -6,6 +6,7 @@ import { useCartStore } from '../stores/cart'
 import { useNotificationStore } from '../stores/notifications'
 import NotificationPanel from '../components/NotificationPanel.vue'
 import AiFloating from '../components/AiFloating.vue'
+import EnvSidebarCard from '../components/EnvSidebarCard.vue'
 import {
   MapLocation, ShoppingBag, PriceTag, UserFilled, ChatDotSquare,
   ShoppingCart, User, List, Setting, SwitchButton, Bell, Service,
@@ -231,6 +232,9 @@ onMounted(() => {
         </div>
 
         <div v-if="!sidebarCollapsed" class="sidebar-content">
+          <!-- 行前环境信息（全局）：当前定位 + 天气紧凑卡片 -->
+          <EnvSidebarCard />
+
           <!-- ═══ HOME Sidebar ═══ -->
           <template v-if="sidebarPanel === 'home'">
             <!-- Welcome Card -->

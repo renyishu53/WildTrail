@@ -2,7 +2,7 @@
 import { reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Calendar, Location, Plus, Search, View } from '@element-plus/icons-vue'
+import { Calendar, Clock, Location, Plus, Search, Sort, View } from '@element-plus/icons-vue'
 import AppPagination from '../components/AppPagination.vue'
 import FavoriteIcon from '../components/FavoriteIcon.vue'
 import LikeIcon from '../components/LikeIcon.vue'
@@ -34,7 +34,18 @@ const searchForm = reactive({
   region: queryString(route.query.region),
   difficulty: queryString(route.query.difficulty),
   season: queryString(route.query.season),
+  sort: queryString(route.query.sort) || 'recommended',
 })
+
+const sortOptions = [
+  { value: 'recommended', label: '综合推荐' },
+  { value: 'latest', label: '最新发布' },
+  { value: 'updated', label: '最近更新' },
+  { value: 'popular', label: '热度最高' },
+  { value: 'favorites', label: '收藏最多' },
+  { value: 'distance_asc', label: '距离最短' },
+  { value: 'difficulty', label: '难度从低到高' },
+]
 
 const categoryOptions = [
   { value: '', label: '全部' },
@@ -88,6 +99,7 @@ async function fetchData() {
       region: searchForm.region || undefined,
       difficulty: searchForm.difficulty || undefined,
       season: searchForm.season || undefined,
+      sort: searchForm.sort,
     })
     list.value = uniqueById(res.data?.data?.list || []) as RouteItem[]
     total.value = res.data?.data?.total || 0
@@ -106,15 +118,17 @@ watch(
     route.query.region,
     route.query.difficulty,
     route.query.season,
+    route.query.sort,
     route.query.page,
     route.query.page_size,
   ],
-  ([keyword, category, region, difficulty, season, nextPage, nextPageSize]) => {
+  ([keyword, category, region, difficulty, season, sort, nextPage, nextPageSize]) => {
     searchForm.keyword = queryString(keyword)
     searchForm.category = queryString(category)
     searchForm.region = queryString(region)
     searchForm.difficulty = queryString(difficulty)
     searchForm.season = queryString(season)
+    searchForm.sort = queryString(sort) || 'recommended'
     page.value = queryNumber(nextPage, 1)
     pageSize.value = queryNumber(nextPageSize, 12)
     fetchData()
@@ -131,6 +145,7 @@ function handleSearch() {
       region: searchForm.region || undefined,
       difficulty: searchForm.difficulty || undefined,
       season: searchForm.season || undefined,
+      sort: searchForm.sort,
       page: 1,
       page_size: pageSize.value,
     },
@@ -138,7 +153,7 @@ function handleSearch() {
 }
 
 function handleReset() {
-  Object.assign(searchForm, { keyword: '', category: '', region: '', difficulty: '', season: '' })
+  Object.assign(searchForm, { keyword: '', category: '', region: '', difficulty: '', season: '', sort: 'recommended' })
   page.value = 1
   router.replace({ query: { page_size: pageSize.value } })
 }
@@ -191,6 +206,11 @@ function goToDetail(id: number | string) {
             <el-option v-for="opt in seasonOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
+        <el-form-item label="排序">
+          <el-select v-model="searchForm.sort" style="width: 150px" @change="handleSearch">
+            <el-option v-for="opt in sortOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="handleSearch">
             <el-icon><Search /></el-icon>
@@ -199,6 +219,13 @@ function goToDetail(id: number | string) {
           <el-button @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
+      <div class="quick-filters" aria-label="快捷筛选">
+        <span class="quick-label">快速找路线</span>
+        <el-button size="small" plain @click="searchForm.difficulty = 'easy'; handleSearch()">新手友好</el-button>
+        <el-button size="small" plain @click="searchForm.category = 'short'; handleSearch()">周末短途</el-button>
+        <el-button size="small" plain @click="searchForm.category = 'camping'; handleSearch()">露营长线</el-button>
+        <el-button size="small" plain @click="searchForm.season = '全年'; handleSearch()">全年可走</el-button>
+      </div>
     </el-card>
 
     <div v-loading="loading" class="results-area">
@@ -225,6 +252,7 @@ function goToDetail(id: number | string) {
               <div class="card-meta">
                 <span v-if="item.distance">距离 {{ item.distance }}km</span>
                 <span v-if="item.elevation">爬升 {{ item.elevation }}m</span>
+                <span v-if="item.estimated_duration_hours"><el-icon><Clock /></el-icon>{{ item.estimated_duration_hours }}小时</span>
                 <span class="metric like-metric">
                   <LikeIcon />
                   {{ item.likes_count || item.likes || 0 }}
@@ -237,6 +265,11 @@ function goToDetail(id: number | string) {
                   <el-icon><View /></el-icon>
                   {{ item.views || 0 }}
                 </span>
+              </div>
+              <div class="card-freshness">
+                <el-icon><Sort /></el-icon>
+                {{ item.updated_at ? `更新于 ${item.updated_at.slice(0, 10)}` : '信息持续完善中' }}
+                <span v-if="item.completeness_score && item.completeness_score >= 80" class="complete-mark">信息完整</span>
               </div>
             </div>
           </el-card>
@@ -281,6 +314,19 @@ function goToDetail(id: number | string) {
 .filter-card {
   margin-bottom: 24px;
   border-radius: 8px;
+}
+
+.quick-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.quick-label {
+  color: #7b8491;
+  font-size: 13px;
 }
 
 .results-area {
@@ -350,6 +396,20 @@ function goToDetail(id: number | string) {
 
 .metric .el-icon {
   color: inherit;
+}
+
+.card-freshness {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  color: #9aa1ab;
+  font-size: 12px;
+}
+
+.complete-mark {
+  color: #2f8f62;
+  margin-left: auto;
 }
 
 </style>

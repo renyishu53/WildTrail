@@ -9,6 +9,10 @@ export function getRouteDetail(id: number | string) {
   return api.get<ApiResponse<Route>>(`/routes/${id}`)
 }
 
+export function replaceRouteWaypoints(id: number | string, waypoints: Array<Record<string, unknown>>) {
+  return api.put<ApiResponse<{ route_id: number; count: number }>>(`/routes/${id}/waypoints`, waypoints)
+}
+
 export function getMyRoutes() {
   return api.get<ApiResponse<Route[]>>('/routes/my/list')
 }

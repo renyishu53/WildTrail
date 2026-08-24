@@ -2,10 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, ChatDotRound, View, UserFilled } from '@element-plus/icons-vue'
+import { ArrowLeft, ChatDotRound, Clock, Refresh, View, UserFilled } from '@element-plus/icons-vue'
 import FavoriteIcon from '../components/FavoriteIcon.vue'
 import LikeIcon from '../components/LikeIcon.vue'
 import PrivateMessageDialog from '../components/PrivateMessageDialog.vue'
+import DestinationEnvCard from '../components/DestinationEnvCard.vue'
 import { commentRoute, getRouteDetail, likeRoute, likeRouteComment, replyRouteComment } from '../api/modules/routes'
 import { addFavorite, getFavorites, removeFavorite } from '../api/modules/users'
 import { useAuthStore } from '../stores/auth'
@@ -257,6 +258,34 @@ onMounted(async () => {
         </div>
       </div>
 
+      <!-- 目的地环境卡：天气查询地点为路线目的地，而非用户当前位置 -->
+      <DestinationEnvCard v-if="detail?.region" :region="detail.region" :scenic="detail.region" class="section-card-wrap" />
+
+      <el-card class="section-card route-plan-card" shadow="never">
+        <template #header><h3>行程参数</h3></template>
+        <div class="plan-grid">
+          <div class="plan-item"><span>预计耗时</span><strong>{{ detail.estimated_duration_hours ? `${detail.estimated_duration_hours} 小时` : '待补充' }}</strong></div>
+          <div class="plan-item"><span>信息完整度</span><strong>{{ detail.completeness_score ?? 0 }}%</strong></div>
+          <div class="plan-item"><span>最近更新</span><strong>{{ detail.updated_at?.slice(0, 10) || detail.created_at?.slice(0, 10) || '暂无' }}</strong></div>
+          <div class="plan-item"><span>数据状态</span><strong :class="{ 'fresh-value': (detail.freshness_days ?? 999) <= 30 }"><el-icon><Refresh /></el-icon>{{ (detail.freshness_days ?? 999) <= 30 ? '近 30 天更新' : '建议出发前复核' }}</strong></div>
+        </div>
+        <p class="plan-note"><el-icon><Clock /></el-icon>耗时为基于距离和爬升的行进时间估算，实际以天气、路况和个人节奏为准。</p>
+      </el-card>
+
+      <el-card v-if="detail.waypoints?.length" class="section-card" shadow="never">
+        <template #header><h3>关键节点</h3></template>
+        <div class="waypoint-list">
+          <div v-for="point in detail.waypoints" :key="point.id" class="waypoint-item">
+            <span class="waypoint-index">{{ point.sequence }}</span>
+            <div class="waypoint-main">
+              <strong>{{ point.name }}</strong>
+              <span>{{ point.distance_from_start ? `${point.distance_from_start} km` : '距离待补充' }}<template v-if="point.elevation"> · 海拔 {{ point.elevation }} m</template></span>
+              <small v-if="point.note">{{ point.note }}</small>
+            </div>
+          </div>
+        </div>
+      </el-card>
+
       <el-card class="section-card" shadow="never">
         <template #header><h3>路线介绍</h3></template>
         <div class="rich-text" v-html="detail.description || '暂无介绍'"></div>
@@ -497,6 +526,95 @@ onMounted(async () => {
   border-radius: 8px;
 }
 
+.section-card-wrap {
+  display: block;
+  margin-bottom: 20px;
+}
+
+.route-plan-card {
+  border-top: 3px solid #3a8f6b;
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.plan-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: #f7faf8;
+  border-radius: 6px;
+}
+
+.plan-item span {
+  color: #8b949e;
+  font-size: 12px;
+}
+
+.plan-item strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #26352d;
+  font-size: 15px;
+}
+
+.fresh-value {
+  color: #2f8f62 !important;
+}
+
+.plan-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 14px 0 0;
+  color: #89918b;
+  font-size: 12px;
+}
+
+.waypoint-list {
+  display: grid;
+  gap: 12px;
+}
+
+.waypoint-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.waypoint-index {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  color: #fff;
+  background: #3a8f6b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.waypoint-main {
+  display: grid;
+  gap: 3px;
+}
+
+.waypoint-main strong {
+  color: #2b332e;
+}
+
+.waypoint-main span,
+.waypoint-main small {
+  color: #8b949e;
+  font-size: 12px;
+}
+
 .section-card h3 {
   display: flex;
   align-items: center;
@@ -624,6 +742,10 @@ onMounted(async () => {
 @media (max-width: 768px) {
   .detail-image-frame {
     height: 320px;
+  }
+
+  .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>
