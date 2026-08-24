@@ -20,3 +20,10 @@ alibabacloud-dypnsapi20170525
 alibabacloud-credentials
 alibabacloud-tea-openapi
 alibabacloud-tea-util
+langgraph
+langchain
+langchain-community
+langchain-openai
+langchain-text-splitters
+faiss-cpu
+tiktoken

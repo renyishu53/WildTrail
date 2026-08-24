@@ -34,6 +34,8 @@ const isTyping = ref(false)
 const isLoadingHistory = ref(false)
 const chatContainer = ref<HTMLElement | null>(null)
 const stickToBottom = ref(true)
+const toolStatus = ref('')          // 当前正在执行的工具（前端展示名）
+const usedTools = ref<string[]>([]) // 本次回答已调用的工具列表
 let eventSource: EventSource | null = null
 
 watch(() => props.modelValue, async (val) => {
@@ -315,6 +317,8 @@ function sendMessage() {
   nextTick(() => scrollToBottom(true))
 
   isTyping.value = true
+  toolStatus.value = ''
+  usedTools.value = []
   const aiMsg: ChatMessage = { role: 'assistant', content: '' }
   messages.value.push(aiMsg)
   writeLocalHistory(conversations.value, messages.value)
@@ -328,7 +332,20 @@ function sendMessage() {
       if (data.conversation) {
         replaceLocalConversation(data.conversation)
       }
+      if (data.tool) {
+        // 工具调用状态事件（实时天气/地图/公告/救援等）
+        if (data.status === 'running') {
+          toolStatus.value = data.label || data.tool
+        } else if (data.status === 'done') {
+          const label = data.label || data.tool
+          if (label && !usedTools.value.includes(label)) {
+            usedTools.value.push(label)
+          }
+          toolStatus.value = ''
+        }
+      }
       if (data.content) {
+        toolStatus.value = ''
         aiMsg.content += data.content
         updateActiveLocalPreview(aiMsg.content)
         writeLocalHistory(conversations.value, messages.value)
@@ -337,6 +354,7 @@ function sendMessage() {
       if (data.done) {
         closeEventSource()
         isTyping.value = false
+        toolStatus.value = ''
         writeLocalHistory(conversations.value, messages.value)
         loadConversations()
         nextTick(() => scrollToBottom())
@@ -351,6 +369,7 @@ function sendMessage() {
   eventSource.onerror = () => {
     closeEventSource()
     isTyping.value = false
+    toolStatus.value = ''
     if (!aiMsg.content) {
       aiMsg.content = '抱歉，AI 助手暂时无法响应，请稍后再试。'
     }
@@ -441,7 +460,18 @@ function handleKeydown(e: KeyboardEvent) {
                 <el-icon v-else><User /></el-icon>
               </div>
               <div class="ai-msg-bubble">
-                <span v-if="idx === messages.length - 1 && isTyping && msg.role === 'assistant' && !msg.content" class="typing-dots">
+                <div
+                  v-if="idx === messages.length - 1 && isTyping && msg.role === 'assistant' && (toolStatus || usedTools.length)"
+                  class="tool-status-area"
+                >
+                  <span v-if="toolStatus" class="tool-status running">
+                    <span class="tool-spinner"></span>正在查询实时数据：{{ toolStatus }}
+                  </span>
+                  <span v-else-if="usedTools.length" class="tool-status done">
+                    已核实实时数据：{{ usedTools.join('、') }}
+                  </span>
+                </div>
+                <span v-if="idx === messages.length - 1 && isTyping && msg.role === 'assistant' && !msg.content && !toolStatus" class="typing-dots">
                   <span class="dot"></span><span class="dot"></span><span class="dot"></span>
                 </span>
                 <template v-else>{{ msg.content }}</template>
@@ -801,6 +831,43 @@ function handleKeydown(e: KeyboardEvent) {
 @keyframes typing-bounce {
   0%, 80%, 100% { transform: scale(0.45); opacity: 0.45; }
   40% { transform: scale(1); opacity: 1; }
+}
+
+.tool-status-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.tool-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.tool-status.running {
+  color: #788c5d;
+}
+
+.tool-status.done {
+  color: #9b9488;
+}
+
+.tool-spinner {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border: 2px solid rgba(120, 140, 93, 0.28);
+  border-top-color: #788c5d;
+  border-radius: 50%;
+  animation: tool-spin 0.8s linear infinite;
+}
+
+@keyframes tool-spin {
+  to { transform: rotate(360deg); }
 }
 
 .chat-panel-enter-active,

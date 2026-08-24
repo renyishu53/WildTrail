@@ -35,6 +35,8 @@ PUBLIC_READ_PREFIXES = [
     "/api/secondhand",
     "/api/buddy",
     "/api/qa",
+    "/api/weather",
+    "/api/location",
 ]
 
 AUTH_REQUIRED_PREFIXES = [
@@ -164,12 +166,16 @@ class JWTMiddleware(BaseHTTPMiddleware):
         except jwt.InvalidTokenError:
             return JSONResponse(status_code=401, content={"detail": "无效的登录凭证"})
 
-        # 检查令牌是否已被加入黑名单（已登出）
+        # 检查令牌是否已被加入黑名单（已登出）；Redis不可用时降级跳过校验
         jti = payload.get("jti", "")
         if jti:
-            from services.redis_service import get_redis
-            if get_redis().exists(f"blacklist:{jti}"):
-                return JSONResponse(status_code=401, content={"detail": "登录已过期，请重新登录"})
+            try:
+                from services.redis_service import get_redis
+                if get_redis().exists(f"blacklist:{jti}"):
+                    return JSONResponse(status_code=401, content={"detail": "登录已过期，请重新登录"})
+            except Exception:
+                # Redis 不可用时不阻断已登录用户的正常请求
+                pass
 
         # 注入用户信息到 request.state（sub 存为字符串，转回 int）
         request.state.user_id = int(payload.get("sub"))

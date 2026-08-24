@@ -41,8 +41,9 @@ async function loadData(): Promise<void> {
     hotRoutes.value = uniqueById((routesRes.data?.data as { list?: Route[] })?.list || [])
     featuredProducts.value = uniqueById((productsRes.data?.data as { list?: Product[] })?.list || [])
     latestBuddies.value = uniqueById((buddiesRes.data?.data as { list?: Buddy[] })?.list || [])
-  } catch {
-    // Silent fail for async data loading
+  } catch (err) {
+    // 首页数据加载失败不阻断页面展示，但记录原因便于排查
+    console.warn('首页数据加载失败:', err)
   } finally {
     loading.value = false
   }

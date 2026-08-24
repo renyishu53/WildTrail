@@ -253,6 +253,13 @@ async def lifespan(app: FastAPI):
     print(f"  Redis    : {settings.REDIS_HOST}:{settings.REDIS_PORT}")
     print(f"  ES       : {settings.ES_HOST}:{settings.ES_PORT}")
     print(f"  Dify     : {settings.DIFY_BASE_URL}")
+    print(f"  LLM      : {settings.LLM_BASE_URL} / model={settings.LLM_MODEL}")
+    print(f"  RAG      : kb={settings.KNOWLEDGE_BASE_DIR}, store={settings.VECTOR_STORE_PATH}, top_k={settings.RAG_TOP_K}")
+    print(
+        f"  AI-Tools : enabled={settings.AI_TOOLS_ENABLED}, "
+        f"amap_key={'已配置' if settings.AMAP_API_KEY else '未配置(高德工具降级)'}, "
+        f"max_rounds={settings.AI_TOOL_MAX_ROUNDS}"
+    )
     print(
         "  AliyunSMS: "
         f"ak=***{settings.ALIYUN_ACCESS_KEY_ID[-4:] if settings.ALIYUN_ACCESS_KEY_ID else 'none'}, "
@@ -275,6 +282,10 @@ async def lifespan(app: FastAPI):
         await scan_task
     except asyncio.CancelledError:
         pass
+
+    # 释放共享异步 HTTP 客户端（AI 工具使用）
+    from core.http_client import close_http_client
+    await close_http_client()
 
 
 app = FastAPI(
@@ -322,7 +333,7 @@ if FRONTEND_DIST.exists():
 
 # ─── 注册路由 ────────────────────────────────────────────────
 
-from routers import auth, users, routes, products, secondhand, orders, payment, ai, buddy, qa, admin, notifications, uploads, messages
+from routers import auth, users, routes, products, secondhand, orders, payment, ai, buddy, qa, admin, notifications, uploads, messages, weather
 
 app.include_router(auth.router)
 app.include_router(users.router)
@@ -338,6 +349,7 @@ app.include_router(admin.router)
 app.include_router(notifications.router)
 app.include_router(uploads.router)
 app.include_router(messages.router)
+app.include_router(weather.router)
 
 
 # ─── 根路径 / SPA 回退 ───────────────────────────────────────

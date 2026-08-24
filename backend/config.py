@@ -53,9 +53,28 @@ class Settings:
     def ES_URL(self) -> str:
         return f"http://{self.ES_HOST}:{self.ES_PORT}"
 
-    # Dify AI
+    # Dify AI（已切换为 LangGraph，保留配置以便回切）
     DIFY_BASE_URL: str = os.getenv("DIFY_BASE_URL", "")
     DIFY_API_KEY: str = os.getenv("DIFY_API_KEY", "")
+
+    # LangGraph / LLM
+    LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "langgraph")  # langgraph | dify
+    LLM_BASE_URL: str = os.getenv("LLM_BASE_URL", "")
+    LLM_API_KEY: str = os.getenv("LLM_API_KEY", "")
+    LLM_MODEL: str = os.getenv("LLM_MODEL", "gpt-4o-mini")
+    LLM_TEMPERATURE: float = float(os.getenv("LLM_TEMPERATURE", "0.7"))
+    EMBEDDING_API_KEY: str = os.getenv("EMBEDDING_API_KEY", "")
+    EMBEDDING_BASE_URL: str = os.getenv("EMBEDDING_BASE_URL", "")
+    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
+    KNOWLEDGE_BASE_DIR: str = os.getenv("KNOWLEDGE_BASE_DIR", "knowledge_base")
+    VECTOR_STORE_PATH: str = os.getenv("VECTOR_STORE_PATH", "data/vector_store")
+    RAG_TOP_K: int = int(os.getenv("RAG_TOP_K", "4"))
+
+    # AI 工具（高德地图 / Function-Calling）
+    AMAP_API_KEY: str = os.getenv("AMAP_API_KEY", "")
+    AMAP_HTTP_TIMEOUT: float = float(os.getenv("AMAP_HTTP_TIMEOUT", "6"))
+    AI_TOOLS_ENABLED: bool = os.getenv("AI_TOOLS_ENABLED", "true").lower() == "true"
+    AI_TOOL_MAX_ROUNDS: int = int(os.getenv("AI_TOOL_MAX_ROUNDS", "2"))
 
     # JWT
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET", "change-me")

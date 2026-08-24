@@ -12,7 +12,8 @@ LABEL description="山野智行 Frontend Builder"
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# 使用国内 npm 镜像源加速构建(国内服务器拉包慢时尤其明显)
+RUN npm ci --registry=https://registry.npmmirror.com
 
 COPY . .
 RUN npm run build

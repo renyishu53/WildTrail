@@ -108,6 +108,7 @@ export interface SecondhandItem {
   category?: string
   condition?: string
   description?: string
+  stock?: number
   status?: string
   seller_id?: number
   seller_name?: string
