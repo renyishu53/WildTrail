@@ -31,8 +31,7 @@ services:
       - --collation-server=utf8mb4_unicode_ci
       # pymysql/aiomysql 不带 cryptography 包, 必须用原生密码插件
       - --default-authentication-plugin=mysql_native_password
-    ports:
-      - "3306:3306"                    # 如无需外网连数据库, 可删除本行并在安全组关闭 3306
+    # 数据库仅供 Docker 内部服务访问，不映射到公网
     volumes:
       - mysql_data:/var/lib/mysql
       # 首次启动自动建表(仅数据卷为空时执行一次)
@@ -63,8 +62,7 @@ services:
       - 256mb
       - --maxmemory-policy
       - allkeys-lru
-    ports:
-      - "6379:6379"                    # 如无需外网连 Redis, 可删除本行
+    # Redis 仅供 Docker 内部服务访问，不映射到公网
     volumes:
       - redis_data:/data
     networks:
@@ -97,8 +95,7 @@ services:
       fi;
       exec /usr/local/bin/docker-entrypoint.sh elasticsearch
       "
-    ports:
-      - "9200:9200"                    # 如无需外网访问 ES, 可删除本行
+    # Elasticsearch 仅供 Docker 内部服务访问，不映射到公网
     volumes:
       - es_data:/usr/share/elasticsearch/data
       - es_plugins:/usr/share/elasticsearch/plugins
@@ -138,8 +135,8 @@ services:
     volumes:
       # 用户上传的图片持久化(卷名与旧版一致, 更新部署不丢图)
       - static_uploads:/app/static
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     depends_on:
       mysql:
         condition: service_healthy

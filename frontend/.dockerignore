@@ -1,11 +1,7 @@
+.env*
 node_modules/
 dist/
-*.tsbuildinfo
-.git
-.gitignore
+.git/
 .idea/
 .vscode/
-.dockerignore
-Dockerfile
-*.log
-npm-debug.log*
+*.tsbuildinfo
