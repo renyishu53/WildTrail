@@ -8,8 +8,16 @@ frontend/*.tsbuildinfo
 # 敏感配置文件
 .env*
 
+# 敏感密钥证书(支付宝私钥/公钥, 部署时自行放置)
+backend/alipay/*.pem
+*.pem
+
+# 数据库备份(含用户数据, 不进仓库)
+backup/
+
 # AI 工具本地记忆(不需要进仓库)
 .workbuddy/
+.agents/
 
 # 已废弃的静态图片备份(体积大, 不进仓库)
 backend/static/_unused_backup/
