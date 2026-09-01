@@ -7,6 +7,7 @@ frontend/*.tsbuildinfo
 
 # 敏感配置文件
 .env*
+!.env.example
 
 # 敏感密钥证书(支付宝私钥/公钥, 部署时自行放置)
 backend/alipay/*.pem

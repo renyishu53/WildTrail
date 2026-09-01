@@ -8,6 +8,18 @@ The project is organized as a separated frontend/backend application.
 - `backend/`: FastAPI application, API routers, services, models, scripts, static uploads, and Python dependencies.
 - root: shared deployment files, environment files, Nginx config, and product documentation.
 
+## Environment Setup (after clone)
+
+This repository intentionally excludes all secret files. After cloning:
+
+1. Copy `.env.example` to `.env.dev` (or `.env.prod` / `.env.docker`) and fill in every `<请填写>` placeholder with real values.
+2. Place Alipay key files under `backend/alipay/`:
+   - `app_private_key.pem` (application private key)
+   - `alipay_public_key.pem` (Alipay public key)
+3. Initialize the database schema with `backend/scripts/init_db.sql` if starting fresh.
+
+All `.env*` files and `*.pem` keys are covered by `.gitignore` and must never be committed.
+
 ## Development
 
 Start the backend:
