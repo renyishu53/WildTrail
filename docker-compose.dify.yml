@@ -12,10 +12,10 @@ services:
       - "5001:5001"
     environment:
       MODE: api
-      SECRET_KEY: dify-shanye-secret-key-2024
+      SECRET_KEY: ${DIFY_SECRET_KEY:?请在 .env.dify 中设置 DIFY_SECRET_KEY}
       DB_TYPE: postgresql
       DB_USERNAME: postgres
-      DB_PASSWORD: [REDACTED]
+      DB_PASSWORD: ${DIFY_DB_PASSWORD:?请在 .env.dify 中设置 DIFY_DB_PASSWORD}
       DB_HOST: dify-db
       DB_PORT: "5432"
       DB_DATABASE: dify
@@ -36,10 +36,10 @@ services:
     container_name: dify-worker
     environment:
       MODE: worker
-      SECRET_KEY: dify-shanye-secret-key-2024
+      SECRET_KEY: ${DIFY_SECRET_KEY:?请在 .env.dify 中设置 DIFY_SECRET_KEY}
       DB_TYPE: postgresql
       DB_USERNAME: postgres
-      DB_PASSWORD: [REDACTED]
+      DB_PASSWORD: ${DIFY_DB_PASSWORD:?请在 .env.dify 中设置 DIFY_DB_PASSWORD}
       DB_HOST: dify-db
       DB_PORT: "5432"
       DB_DATABASE: dify
@@ -60,7 +60,7 @@ services:
     container_name: dify-db
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: [REDACTED]
+      POSTGRES_PASSWORD: ${DIFY_DB_PASSWORD:?请在 .env.dify 中设置 DIFY_DB_PASSWORD}
       POSTGRES_DB: dify
     ports:
       - "5432:5432"

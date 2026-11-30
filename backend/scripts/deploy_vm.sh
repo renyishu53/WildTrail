@@ -5,6 +5,9 @@
 # ============================================
 set -e
 
+: "${ES_PASS:?请先设置 ES_PASS 环境变量}"
+: "${REDIS_PASS:?请先设置 REDIS_PASS 环境变量}"
+
 echo "========================================"
 echo "  山野智行 - 虚拟机 Docker 部署"
 echo "========================================"
@@ -80,7 +83,7 @@ sleep 15
 
 # 检查 ES 健康
 for i in $(seq 1 10); do
-    if curl -s -u elastic:[REDACTED] http://localhost:9200/_cluster/health | grep -q '"status"'; then
+    if curl -s -u "elastic:${ES_PASS}" http://localhost:9200/_cluster/health | grep -q '"status"'; then
         echo "  ✅ Elasticsearch 已就绪"
         break
     fi
@@ -89,7 +92,7 @@ for i in $(seq 1 10); do
 done
 
 # 检查 Redis
-if docker exec shanye-redis redis-cli -a [REDACTED] ping | grep -q PONG; then
+if docker exec shanye-redis redis-cli -a "$REDIS_PASS" ping | grep -q PONG; then
     echo "  ✅ Redis 已就绪"
 else
     echo "  ❌ Redis 未响应，请检查日志: docker logs shanye-redis"
@@ -110,7 +113,7 @@ docker restart shanye-es
 echo "  等待 ES 重启..."
 sleep 20
 
-if curl -s -u elastic:[REDACTED] http://localhost:9200/_cluster/health | grep -q '"status"'; then
+if curl -s -u "elastic:${ES_PASS}" http://localhost:9200/_cluster/health | grep -q '"status"'; then
     echo "  ✅ ES 重启完成（IK 插件已加载）"
 fi
 
@@ -123,8 +126,8 @@ echo "容器状态:"
 docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' | grep shanye
 echo ""
 echo "验证命令:"
-echo "  curl -u elastic:[REDACTED] http://localhost:9200"
-echo "  docker exec shanye-redis redis-cli -a [REDACTED] ping"
+echo "  curl -u elastic:<ES_PASS> http://localhost:9200"
+echo "  docker exec shanye-redis redis-cli -a <REDIS_PASS> ping"
 echo ""
 echo "下一步（在本机执行）:"
 echo "  python scripts/init_es.py   # 初始化 ES 索引"

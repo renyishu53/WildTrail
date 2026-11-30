@@ -1,31 +1,45 @@
-"""快速验证 Redis / ES 连通性（仅需 redis 包）"""
-import json, urllib.request, urllib.error
+"""快速验证 Redis / ES 连通性。通过 REDIS_HOST/REDIS_PASS/ES_HOST/ES_PASS 配置。"""
+import base64
+import json
+import os
+import urllib.request
 import redis
 
 print("=== 连通性测试 ===\n")
 
+redis_host = os.getenv("REDIS_HOST", "127.0.0.1")
+redis_port = int(os.getenv("REDIS_PORT", "6379"))
+redis_password = os.getenv("REDIS_PASS", "")
+es_host = os.getenv("ES_HOST", "127.0.0.1")
+es_port = int(os.getenv("ES_PORT", "9200"))
+es_password = os.getenv("ES_PASS", "")
+
 # Redis
 try:
-    r = redis.Redis(host='192.168.56.101', port=6379, password='[REDACTED]', socket_connect_timeout=5)
+    r = redis.Redis(
+        host=redis_host,
+        port=redis_port,
+        password=redis_password or None,
+        socket_connect_timeout=5,
+    )
     r.ping()
-    print('✅ Redis 连接成功 (192.168.56.101:6379, 密码 [REDACTED])')
+    print(f'✅ Redis 连接成功 ({redis_host}:{redis_port})')
 except Exception as e:
     print(f'❌ Redis 连接失败: {e}')
 
 # ES (用 urllib 避免依赖 requests)
 try:
-    req = urllib.request.Request('http://192.168.56.101:9200')
-    auth = 'elastic:[REDACTED]'
-    # 手动设置 Basic Auth
-    import base64
+    es_url = f'http://{es_host}:{es_port}'
+    req = urllib.request.Request(es_url)
+    auth = f'elastic:{es_password}'
     req.add_header('Authorization', 'Basic ' + base64.b64encode(auth.encode()).decode())
     with urllib.request.urlopen(req, timeout=5) as resp:
         info = json.loads(resp.read())
         ver = info.get('version', {}).get('number', '?')
-        print(f'✅ ES 连接成功 (192.168.56.101:9200, 版本 {ver})')
+    print(f'✅ ES 连接成功 ({es_host}:{es_port}, 版本 {ver})')
 
     # 检查 IK 插件
-    req2 = urllib.request.Request('http://192.168.56.101:9200/_nodes/plugins')
+    req2 = urllib.request.Request(f'{es_url}/_nodes/plugins')
     req2.add_header('Authorization', 'Basic ' + base64.b64encode(auth.encode()).decode())
     with urllib.request.urlopen(req2, timeout=5) as resp2:
         plugins_text = resp2.read().decode()

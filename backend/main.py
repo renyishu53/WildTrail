@@ -6,7 +6,6 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
-import hashlib
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -262,11 +261,8 @@ async def lifespan(app: FastAPI):
     )
     print(
         "  AliyunSMS: "
-        f"ak=***{settings.ALIYUN_ACCESS_KEY_ID[-4:] if settings.ALIYUN_ACCESS_KEY_ID else 'none'}, "
-        f"sk_len={len(settings.ALIYUN_ACCESS_KEY_SECRET or '')}, "
-        f"sk_sha={hashlib.sha256((settings.ALIYUN_ACCESS_KEY_SECRET or '').encode()).hexdigest()[:12]}, "
-        f"sign={settings.ALIYUN_SMS_SIGN_NAME or 'none'}, "
-        f"template={settings.ALIYUN_SMS_TEMPLATE_CODE or 'none'}"
+        f"configured={bool(settings.ALIYUN_ACCESS_KEY_ID and settings.ALIYUN_ACCESS_KEY_SECRET)}, "
+        f"mock={settings.ALIYUN_SMS_MOCK}"
     )
     print(f"  API      : http://{settings.APP_HOST}:{settings.APP_PORT}")
 

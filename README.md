@@ -18,7 +18,9 @@ This repository intentionally excludes all secret files. After cloning:
    - `alipay_public_key.pem` (Alipay public key)
 3. Initialize the database schema with `backend/scripts/init_db.sql` if starting fresh.
 
-All `.env*` files and `*.pem` keys are covered by `.gitignore` and must never be committed.
+All local `.env*` files and `*.pem` keys are covered by `.gitignore` and must never be committed. For the main Docker stack, copy `.env.example` to `.env.docker`, then run `docker compose --env-file .env.docker up -d --build`. For the optional Dify stack, copy `.env.dify.example` to `.env.dify`, fill in freshly generated secrets, then run `docker compose -f docker-compose.dify.yml --env-file .env.dify up -d`.
+
+If a credential was committed or pushed, revoke and rotate it at its provider before updating the local environment file. Removing it from the latest revision does not remove it from existing clones or remote Git history.
 
 ## Development
 

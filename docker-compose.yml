@@ -6,8 +6,8 @@
 #   docker compose up -d --build
 #
 # 注意:
-#   - 后端配置统一放在根目录 .env.docker(被 .gitignore 忽略),
-#     服务器上 git pull 后需先上传该文件, 否则 compose 会直接报错
+#   - 复制 .env.example 为 .env.docker 并填写配置
+#   - 启动时使用: docker compose --env-file .env.docker up -d --build
 #   - MySQL 首次启动自动执行 init_db.sql 建表(仅数据卷为空时执行一次)
 #   - 数据卷名与旧版部署一致(mysql_data/redis_data/es_data/static_uploads),
 #     服务器更新代码后原有数据不会丢失
@@ -23,7 +23,7 @@ services:
     container_name: shanye-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root        # 如修改, 请同步改 .env.docker 中的 MYSQL_PASS
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASS:?请在 .env.docker 中设置 MYSQL_PASS}
       MYSQL_DATABASE: shanye_zhixing
       TZ: Asia/Shanghai
     command:
@@ -39,7 +39,7 @@ services:
     networks:
       - shanye-net
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -52,10 +52,12 @@ services:
     image: redis:8.8.0-alpine
     container_name: shanye-redis
     restart: unless-stopped
+    environment:
+      REDIS_PASS: ${REDIS_PASS:?请在 .env.docker 中设置 REDIS_PASS}
     command:
       - redis-server
       - --requirepass
-      - [REDACTED]                        # 与 .env.docker 中 REDIS_PASS 一致
+      - ${REDIS_PASS}
       - --appendonly
       - "yes"
       - --maxmemory
@@ -68,7 +70,7 @@ services:
     networks:
       - shanye-net
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "[REDACTED]", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASS}\" ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -85,7 +87,7 @@ services:
       - discovery.type=single-node
       - xpack.security.enabled=true
       - xpack.security.http.ssl.enabled=false
-      - ELASTIC_PASSWORD=[REDACTED]        # 与 .env.docker 中 ES_PASS 一致
+      - ELASTIC_PASSWORD=${ES_PASS:?请在 .env.docker 中设置 ES_PASS}
       - ES_JAVA_OPTS=-Xms512m -Xmx1g
     # 启动前检查 IK 插件, 没有则自动安装(国内源)
     command: >
@@ -112,7 +114,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "curl -s -u elastic:[REDACTED] http://localhost:9200/_cluster/health | grep -q 'green\\|yellow'",
+          "curl -s -u elastic:$${ELASTIC_PASSWORD} http://localhost:9200/_cluster/health | grep -q 'green\\|yellow'",
         ]
       interval: 15s
       timeout: 10s

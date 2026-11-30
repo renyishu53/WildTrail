@@ -25,7 +25,7 @@ class Settings:
     MYSQL_HOST: str = os.getenv("MYSQL_HOST", "127.0.0.1")
     MYSQL_PORT: int = int(os.getenv("MYSQL_PORT", "3306"))
     MYSQL_USER: str = os.getenv("MYSQL_USER", "root")
-    MYSQL_PASSWORD: str = os.getenv("MYSQL_PASS", "root")
+    MYSQL_PASSWORD: str = os.getenv("MYSQL_PASS", "")
     MYSQL_DATABASE: str = os.getenv("MYSQL_DB", "shanye_zhixing")
 
     @property
@@ -35,7 +35,7 @@ class Settings:
     # Redis
     REDIS_HOST: str = os.getenv("REDIS_HOST", "127.0.0.1")
     REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
-    REDIS_PASSWORD: str = os.getenv("REDIS_PASS", "[REDACTED]")
+    REDIS_PASSWORD: str = os.getenv("REDIS_PASS", "")
     REDIS_DB: int = int(os.getenv("REDIS_DB", "0"))
 
     @property
@@ -47,7 +47,7 @@ class Settings:
     ES_HOST: str = os.getenv("ES_HOST", "127.0.0.1")
     ES_PORT: int = int(os.getenv("ES_PORT", "9200"))
     ES_USERNAME: str = os.getenv("ES_USER", "elastic")
-    ES_PASSWORD: str = os.getenv("ES_PASS", "[REDACTED]")
+    ES_PASSWORD: str = os.getenv("ES_PASS", "")
 
     @property
     def ES_URL(self) -> str:

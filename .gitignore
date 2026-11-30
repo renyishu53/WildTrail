@@ -5,9 +5,30 @@ node_modules/
 frontend/dist/
 frontend/*.tsbuildinfo
 
-# 敏感配置文件
+# 本地环境与运行产物
 .env*
 !.env.example
+!.env.dify.example
+*.log
+*.pid
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+coverage/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+data/
+
+# 敏感配置文件
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
 
 # 敏感密钥证书(支付宝私钥/公钥, 部署时自行放置)
 backend/alipay/*.pem
@@ -15,6 +36,13 @@ backend/alipay/*.pem
 
 # 数据库备份(含用户数据, 不进仓库)
 backup/
+*.sql.gz
+*.dump
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+*.db
 
 # AI 工具本地记忆(不需要进仓库)
 .workbuddy/
@@ -22,6 +50,11 @@ backup/
 
 # 已废弃的静态图片备份(体积大, 不进仓库)
 backend/static/_unused_backup/
+# 运行时用户上传内容不应进入源码仓库
+backend/static/avatars/
+backend/static/products/
+backend/static/secondhand/
+backend/static/routes/
 
 # IDE 配置
 .idea/
