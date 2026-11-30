@@ -4,6 +4,8 @@ __pycache__/
 node_modules/
 frontend/dist/
 frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
 
 # 本地环境与运行产物
 .env*
